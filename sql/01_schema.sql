@@ -1,0 +1,70 @@
+USE EtkinlikBiletDB;
+
+ CREATE TABLE Roller(
+	
+	RolID INT IDENTITY(1,1) PRIMARY KEY,
+	RolAdi NVARCHAR(50) NOT NULL UNIQUE
+
+	);
+CREATE TABLE Kullanicilar(
+	
+	KullaniciID INT IDENTITY(1,1) PRIMARY KEY,  
+	AdSoyad NVARCHAR(50) NOT NULL,
+	Eposta VARCHAR(100) NOT NULL UNIQUE,
+	Tel NVARCHAR(20) NOT NULL UNIQUE,
+	SifreHash NVARCHAR(256) NOT NULL,
+	RolID INT NOT NULL,
+	KayitTarihi DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
+	CONSTRAINT FK_Kullanicilar_Roller FOREIGN KEY (RolID) REFERENCES Roller(RolID)
+
+	);
+CREATE TABLE Mekanlar(
+	
+	MekanID INT IDENTITY(1,1) PRIMARY KEY,
+	MekanAdi NVARCHAR(50) NOT NULL,
+	Sehir NVARCHAR(20) NOT NULL,
+	Adres NVARCHAR(200) NOT NULL,
+	Kapasite INT NOT NULL CHECK (Kapasite > 0)
+
+);
+GO
+CREATE TABLE Koltuklar(
+
+	KoltukID INT IDENTITY(1,1) PRIMARY KEY,
+	MekanID INT NOT NULL ,
+	BlokAd NVARCHAR(50) NOT NULL ,
+	SiraNo NVARCHAR(10) NOT NULL ,
+	KoltukNo INT NOT NULL CHECK (KoltukNo>0) ,
+	CONSTRAINT FK_Koltuklar_Mekanlar FOREIGN KEY (MekanID) REFERENCES Mekanlar(MekanID), 
+	CONSTRAINT UQ_Mekanlar_Koltuklar UNIQUE (MekanID,BlokAd,SiraNo,KoltukNo)
+
+);
+GO
+CREATE TABLE EtkinlikKategorileri(
+	
+	KategoriID INT IDENTITY(1,1) PRIMARY KEY,
+	KategoriAd NVARCHAR(50) NOT NULL UNIQUE,
+
+);
+GO
+CREATE TABLE Etkinlikler(
+	
+	EtkinlikID INT IDENTITY(1,1) PRIMARY KEY,
+	EtkinlikAd NVARCHAR(50) NOT NULL,
+	KategoriID INT NOT NULL,
+	MekanID INT NOT NULL,
+	OrganizatorID INT NOT NULL,
+	BaslangicTarihi DATETIME2 NOT NULL,	
+	BitisTarihi DATETIME2 NOT NULL ,
+	SatisTipi NVARCHAR(20) NOT NULL,
+	Durum NVARCHAR(20) NOT NULL DEFAULT N'AKTIF',
+	OlusturmaTarihi DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
+
+	CONSTRAINT FK_Etkinlikler_Kategori FOREIGN KEY (KategoriID) REFERENCES EtkinlikKategorileri(KategoriID),
+	CONSTRAINT FK_Etkinlikler_Mekanlar FOREIGN KEY (MekanID) REFERENCES Mekanlar(MekanID),
+	CONSTRAINT FK_Etkinlikler_Organizator FOREIGN KEY (OrganizatorID) REFERENCES Kullanicilar(KullaniciID),
+	CONSTRAINT CK_Etkinlikler_SatisTipi CHECK (SatisTipi IN (N'NUMARALI',N'KONTENJAN',N'KARMA')),
+	CONSTRAINT CK_Etkinlikler_Durum CHECK (Durum IN (N'AKTIF',N'IPTAL',N'BITTI')),
+	CONSTRAINT CK_Etkinlikler_BitisTarihi CHECK (BitisTarihi > BaslangicTarihi)
+	 
+);
