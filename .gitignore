@@ -1,7 +1,11 @@
+# Python Sanal Ortam ve Derlenmiş Dosyalar
 .venv/
-
-  
 __pycache__/
+*.pyc
 
-  
+# Yedek ve Geçici Dosyalar
 *.bak
+~$*
+
+# Yerel Sunum ve Rapor Çalışma Dizini
+sunum_ve_rapor/
