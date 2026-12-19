@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Biletlerim &amp; İptal — Etkinlik &amp; Bilet Yönetim Sistemi{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="page-eyebrow">EKRAN 3 • BİLET GEÇMİŞİ &amp; ATOMİK İADE (dbo.sp_BiletIptal)</div>
+        <h1 class="page-title">Biletlerim &amp; İptal Yönetimi</h1>
+        <p class="page-subtitle">
+            Müşteri bazında satılan ve iptal edilen tüm biletleri inceleyin. Aktif bir bilet iptal edildiğinde ödeme durumu <code>IADE_EDILDI</code> yapılır, <code>trg_BiletDurum_KontenjanGuncelle</code> kontenjanı +1 artırır ve numaralı koltuk tekrar satışa açılır.
+        </p>
+    </div>
+    <div>
+        <a href="{{ url_for('buy_ticket_view', kullanici_id=selected_kullanici_id) if selected_kullanici_id else url_for('buy_ticket_view') }}"
+           class="btn btn-primary">
+            + Yeni Bilet Satın Al
+        </a>
+    </div>
+</section>
+
+<!-- Müşteri Filtre Çubuğu -->
+<section class="filter-bar" aria-label="Müşteri Filtresi">
+    <div class="filter-pills">
+        <a href="{{ url_for('my_tickets') }}"
+           class="filter-pill {% if selected_kullanici_id is none %}active{% endif %}">
+            Tüm Müşteriler
+        </a>
+        {% for c in customers %}
+            <a href="{{ url_for('my_tickets', kullanici_id=c.KullaniciID) }}"
+               class="filter-pill {% if selected_kullanici_id == c.KullaniciID %}active{% endif %}">
+                {{ c.AdSoyad }}
+            </a>
+        {% endfor %}
+    </div>
+
+    <div class="tabular" style="display: flex; gap: 0.9rem; font-size: 0.82rem; color: var(--text-muted); flex-wrap: wrap;">
+        <span>Aktif: <strong style="color: #6ee7b7;">{{ aktif_sayi }}</strong></span>
+        <span>İptal: <strong style="color: #fca5a5;">{{ iptal_sayi }}</strong></span>
+        <span>Aktif Toplam: <strong style="color: var(--text-primary);">{{ aktif_tutar | tr_money }} ₺</strong></span>
+    </div>
+</section>
+
+<!-- Bilet Listesi Tablosu -->
+<section class="table-card">
+    {% if tickets %}
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>#ID &amp; Bilet Kodu (UUID)</th>
+                    <th>Müşteri</th>
+                    <th>Etkinlik &amp; Mekan</th>
+                    <th>Bölüm &amp; Koltuk / Kota</th>
+                    <th>Satış Fiyatı</th>
+                    <th>Ödeme (1:1)</th>
+                    <th>Bilet Durumu</th>
+                    <th>İşlem</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in tickets %}
+                    {% set is_active = (t.Durum == 'AKTIF') %}
+                    <tr class="{% if not is_active %}row-cancelled{% endif %}">
+                        <td>
+                            <div style="font-weight: 800; color: var(--text-primary); margin-bottom: 0.25rem;" class="mono">
+                                #{{ t.BiletID }}
+                            </div>
+                            <span class="uuid-chip" title="{{ t.BiletKodu }}">{{ t.BiletKodu }}</span>
+                        </td>
+
+                        <td>
+                            <div style="font-weight: 700; color: var(--text-primary);">{{ t.AdSoyad }}</div>
+                            <div style="font-size: 0.76rem; color: var(--text-dim);">
+                                {{ t.SatisTarihi | tr_datetime_short }}
+                            </div>
+                        </td>
+
+                        <td>
+                            <div style="font-weight: 700; color: var(--text-primary);">{{ t.EtkinlikAd }}</div>
+                            <div style="font-size: 0.78rem; color: var(--text-muted);">{{ t.MekanAdi }}</div>
+                        </td>
+
+                        <td>
+                            <div style="font-weight: 600; color: var(--text-secondary); margin-bottom: 0.3rem;">
+                                {{ t.BolumAdi }}
+                            </div>
+                            {% if t.BlokAd and t.SiraNo is not none and t.KoltukNo is not none %}
+                                <span class="seat-chip">
+                                    &#128186; {{ t.BlokAd }} &bull; Sıra {{ t.SiraNo }} &bull; No {{ t.KoltukNo }}
+                                </span>
+                            {% else %}
+                                <span class="seat-chip quota">
+                                    &#9889; Kontenjan (Koltuksuz)
+                                </span>
+                            {% endif %}
+                        </td>
+
+                        <td class="tabular" style="font-weight: 800; color: #ffffff; white-space: nowrap;">
+                            {{ t.SatisFiyati | tr_money }} ₺
+                        </td>
+
+                        <td>
+                            <div style="font-size: 0.79rem; font-weight: 600; margin-bottom: 0.25rem;">
+                                {{ t.OdemeYontemi | payment_label }}
+                            </div>
+                            {% if t.OdemeDurumu == 'TAMAMLANDI' %}
+                                <span class="badge badge-tamamlandi">TAMAMLANDI</span>
+                            {% elif t.OdemeDurumu == 'IADE_EDILDI' %}
+                                <span class="badge badge-iade">IADE_EDILDI</span>
+                            {% else %}
+                                <span class="badge badge-neutral">{{ t.OdemeDurumu or '-' }}</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if is_active %}
+                                <span class="badge badge-aktif">AKTIF</span>
+                            {% else %}
+                                <span class="badge badge-iptal">IPTAL</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if is_active %}
+                                <form method="POST"
+                                      action="{{ url_for('cancel_ticket_view', bilet_id=t.BiletID) }}"
+                                      onsubmit="return confirm('Bilet #{{ t.BiletID }} iptal edilerek ödeme iade edilecek ve kontenjan/koltuk boşa çıkarılacaktır. Onaylıyor musunuz?');">
+                                    {% if selected_kullanici_id %}
+                                        <input type="hidden" name="kullanici_id" value="{{ selected_kullanici_id }}">
+                                    {% endif %}
+                                    <button type="submit" class="btn btn-danger-outline btn-sm">
+                                        İptal Et &amp; İade Al
+                                    </button>
+                                </form>
+                            {% else %}
+                                <span class="mono" style="font-size: 0.75rem; color: var(--text-dim);">
+                                    İade Tamamlandı
+                                </span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p style="margin: 0 0 0.85rem;">Seçilen filtreye uygun bilet kaydı bulunamadı.</p>
+        <a href="{{ url_for('buy_ticket_view') }}" class="btn btn-primary btn-sm">İlk Bileti Satın Al &rarr;</a>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

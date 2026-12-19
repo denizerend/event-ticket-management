@@ -1,0 +1,621 @@
+{% extends "base.html" %}
+{% block title %}Canlı Bilet Satın Al — Etkinlik &amp; Bilet Yönetim Sistemi{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="page-eyebrow">EKRAN 2 • ATOMİK TRANSACTION SATIŞ AKIŞI (dbo.sp_BiletSatinAl)</div>
+        <h1 class="page-title">Canlı Bilet Satın Al</h1>
+        <p class="page-subtitle">
+            Müşteri, etkinlik ve bilet bölümünü seçin. Numaralı bölümlerde (<code>KoltukluMu = 1</code>) görsel sahne haritasından koltuk seçilir; kontenjanlı bölümlerde (<code>KoltukluMu = 0</code>) ise kota üzerinden doğrudan satış yapılır.
+        </p>
+    </div>
+    <div>
+        <a href="{{ url_for('my_tickets') }}" class="btn btn-ghost">
+            Satılan Biletleri Gör &rarr;
+        </a>
+    </div>
+</section>
+
+<form id="purchaseForm" method="POST" action="{{ url_for('buy_ticket_view') }}">
+    <input type="hidden" name="bolum_id" id="bolumIdInput" value="{{ selected_bolum_id }}">
+    <input type="hidden" name="koltuk_id" id="koltukIdInput" value="">
+
+    <div class="buy-layout">
+        <!-- SOL SÜTUN: ADIM ADIM SEÇİM EKRANI -->
+        <div>
+            <!-- ADIM 1: MÜŞTERİ VE ETKİNLİK SEÇİMİ -->
+            <div class="panel">
+                <h2 class="panel-title">
+                    <span><span class="step-num">1</span>Müşteri ve Etkinlik Seçimi</span>
+                    {% if selected_event %}
+                        <span id="eventTypeBadge" class="badge {% if selected_event.SatisTipi == 'KARMA' %}badge-karma{% elif selected_event.SatisTipi == 'NUMARALI' %}badge-numarali{% else %}badge-kontenjan{% endif %}">
+                            {{ selected_event.SatisTipi }}
+                        </span>
+                    {% endif %}
+                </h2>
+
+                <div class="form-grid-2">
+                    <div class="form-group">
+                        <label class="form-label" for="kullaniciSelect">Müşteri Hesabı (MUSTERI Rolü)</label>
+                        <select class="form-select" id="kullaniciSelect" name="kullanici_id" required>
+                            {% for c in customers %}
+                                <option value="{{ c.KullaniciID }}"
+                                        data-name="{{ c.AdSoyad }}"
+                                        {% if c.KullaniciID == selected_kullanici_id %}selected{% endif %}>
+                                    #{{ c.KullaniciID }} — {{ c.AdSoyad }} ({{ c.Eposta }})
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="etkinlikSelect">Etkinlik Seçiniz</label>
+                        <select class="form-select" id="etkinlikSelect" name="etkinlik_id" required>
+                            {% for ev in events %}
+                                <option value="{{ ev.EtkinlikID }}"
+                                        data-title="{{ ev.EtkinlikAd }}"
+                                        data-venue="{{ ev.MekanAdi }} • {{ ev.Sehir }}"
+                                        data-type="{{ ev.SatisTipi }}"
+                                        {% if ev.EtkinlikID == selected_event_id %}selected{% endif %}>
+                                    [{{ ev.SatisTipi }}] {{ ev.EtkinlikAd }} — {{ ev.MekanAdi }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ADIM 2: BİLET BÖLÜMÜ SEÇİMİ -->
+            <div class="panel">
+                <h2 class="panel-title">
+                    <span><span class="step-num">2</span>Bilet Bölümü Seçimi (<code>dbo.BiletBolumleri</code>)</span>
+                    <span class="mono" style="font-size: 0.76rem; color: var(--text-muted);" id="sectionCountLabel">
+                        {{ sections|length }} bölüm listelendi
+                    </span>
+                </h2>
+
+                <div id="sectionsContainer" class="sections-grid">
+                    {% for s in sections %}
+                        {% set is_selected = (s.BolumID == selected_bolum_id) %}
+                        <button type="button"
+                                class="section-card {% if is_selected %}selected{% endif %} {% if s.KalanKontenjan <= 0 %}sold-out{% endif %}"
+                                data-bolum-id="{{ s.BolumID }}"
+                                data-bolum-adi="{{ s.BolumAdi }}"
+                                data-koltuklu="{{ '1' if s.KoltukluMu else '0' }}"
+                                data-fiyat="{{ s.BirimFiyat }}"
+                                data-kalan="{{ s.KalanKontenjan }}"
+                                data-toplam="{{ s.ToplamKontenjan }}"
+                                onclick="selectSectionCard(this)">
+                            <div class="section-card-head">
+                                <span class="section-name">{{ s.BolumAdi }}</span>
+                                {% if s.KoltukluMu %}
+                                    <span class="badge badge-numarali">Numaralı Koltuk</span>
+                                {% else %}
+                                    <span class="badge badge-kontenjan">Kontenjan / Ayakta</span>
+                                {% endif %}
+                            </div>
+                            <div class="section-price">{{ s.BirimFiyat | tr_money }} ₺</div>
+                            <div class="section-quota tabular">
+                                <span>Kalan Kontenjan:</span>
+                                <strong>{{ s.KalanKontenjan }} / {{ s.ToplamKontenjan }}</strong>
+                            </div>
+                        </button>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- ADIM 3: HİBRİT KOLTUK HARİTASI VEYA KONTENJAN MİMARİ KUTUSU -->
+            <div class="panel">
+                <h2 class="panel-title">
+                    <span><span class="step-num">3</span>Koltuk / Kontenjan Doğrulaması</span>
+                    <span id="seatModeChip" class="badge {% if selected_section and selected_section.KoltukluMu %}badge-numarali{% else %}badge-kontenjan{% endif %}">
+                        {% if selected_section and selected_section.KoltukluMu %}
+                            KoltukluMu = 1 (Fiziksel Koltuk Seçimi)
+                        {% else %}
+                            KoltukluMu = 0 (Genel Giriş Kota)
+                        {% endif %}
+                    </span>
+                </h2>
+
+                <!-- A) NUMARALI KOLTUK GÖRSEL SAHNE HARİTASI -->
+                <div id="seatedSectionWrapper" class="{% if not (selected_section and selected_section.KoltukluMu) %}hidden{% endif %}">
+                    <div class="stage-arena">
+                        <div class="stage-banner">SAHNE (STAGE)</div>
+
+                        <div class="seat-legend">
+                            <span class="legend-item">
+                                <span class="legend-swatch swatch-free"></span>
+                                <span>Boş Koltuk (Seçilebilir)</span>
+                            </span>
+                            <span class="legend-item">
+                                <span class="legend-swatch swatch-selected"></span>
+                                <span>Seçili Koltuk</span>
+                            </span>
+                            <span class="legend-item">
+                                <span class="legend-swatch swatch-occupied"></span>
+                                <span>DOLU (Aktif Satılmış)</span>
+                            </span>
+                        </div>
+
+                        <div id="seatRowsContainer" class="seat-rows">
+                            {% for row in seat_rows %}
+                                <div class="seat-row">
+                                    <div class="row-label">Sıra {{ row.sira_no }}</div>
+                                    {% for seat in row.koltuklar %}
+                                        {% if seat.BosMu %}
+                                            <button type="button"
+                                                    class="seat-tile free"
+                                                    data-koltuk-id="{{ seat.KoltukID }}"
+                                                    data-label="{{ seat.BlokAd }} • Sıra {{ seat.SiraNo }} • Koltuk {{ seat.KoltukNo }}"
+                                                    data-bos="1"
+                                                    title="{{ seat.BlokAd }} • Sıra {{ seat.SiraNo }} • Koltuk {{ seat.KoltukNo }} • Boş"
+                                                    onclick="handleSeatClick(this)">
+                                                <span class="seat-code">S{{ seat.SiraNo }}-K{{ seat.KoltukNo }}</span>
+                                                <span class="seat-state">BOŞ</span>
+                                            </button>
+                                        {% else %}
+                                            <button type="button"
+                                                    class="seat-tile occupied"
+                                                    data-koltuk-id="{{ seat.KoltukID }}"
+                                                    data-label="{{ seat.BlokAd }} • Sıra {{ seat.SiraNo }} • Koltuk {{ seat.KoltukNo }} (DOLU)"
+                                                    data-bos="0"
+                                                    title="{{ seat.BlokAd }} • Sıra {{ seat.SiraNo }} • Koltuk {{ seat.KoltukNo }} • Dolu"
+                                                    onclick="handleSeatClick(this)">
+                                                <span class="seat-code">S{{ seat.SiraNo }}-K{{ seat.KoltukNo }}</span>
+                                                <span class="seat-state">DOLU</span>
+                                            </button>
+                                        {% endif %}
+                                    {% endfor %}
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- B) KONTENJANLI (AYAKTA) BÖLÜM MİMARİ BİLGİ ROZETİ -->
+                <div id="quotaSectionWrapper" class="{% if selected_section and selected_section.KoltukluMu %}hidden{% endif %}">
+                    <div class="quota-arch-box">
+                        <div class="quota-arch-title">
+                            <span>&#9889;</span>
+                            <span>Kontenjanlı (Ayakta / Genel Giriş) Satış Modu Aktif</span>
+                        </div>
+                        <p class="quota-arch-desc">
+                            Kontenjanlı (Ayakta) Bölüm: <code>KoltukID = NULL</code> olarak kaydedilir ve Trigger ile <code>KalanKontenjan</code> otomatik 1 düşürülür.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ADIM 4: ÖDEME YÖNTEMİ -->
+            <div class="panel">
+                <h2 class="panel-title">
+                    <span><span class="step-num">4</span>Ödeme Yöntemi (<code>dbo.Odemeler</code> — 1:1 İlişki)</span>
+                </h2>
+                <div class="payment-options">
+                    <label class="payment-radio">
+                        <input type="radio" name="odeme_yontemi" value="KREDI_KARTI" checked onchange="updateSummary()">
+                        <span class="payment-tile">
+                            <span>&#128179; Kredi Kartı</span>
+                            <span class="mono" style="font-size: 0.7rem; color: var(--text-muted);">KREDI_KARTI</span>
+                        </span>
+                    </label>
+                    <label class="payment-radio">
+                        <input type="radio" name="odeme_yontemi" value="BANKA_KARTI" onchange="updateSummary()">
+                        <span class="payment-tile">
+                            <span>&#127974; Banka Kartı</span>
+                            <span class="mono" style="font-size: 0.7rem; color: var(--text-muted);">BANKA_KARTI</span>
+                        </span>
+                    </label>
+                    <label class="payment-radio">
+                        <input type="radio" name="odeme_yontemi" value="HAVALE" onchange="updateSummary()">
+                        <span class="payment-tile">
+                            <span>&#128184; Havale / EFT</span>
+                            <span class="mono" style="font-size: 0.7rem; color: var(--text-muted);">HAVALE</span>
+                        </span>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- SAĞ SÜTUN: CANLI SİPARİŞ ÖZETİ & ONAY -->
+        <aside class="summary-sticky">
+            <div class="panel">
+                <h2 class="panel-title">
+                    <span>İşlem &amp; Bilet Özeti</span>
+                    <span class="badge badge-aktif">ACID Transaction</span>
+                </h2>
+
+                <div class="summary-rows">
+                    <div class="summary-row">
+                        <span class="summary-key">Müşteri</span>
+                        <span class="summary-val" id="sumCustomer">-</span>
+                    </div>
+                    <div class="summary-row">
+                        <span class="summary-key">Etkinlik</span>
+                        <span class="summary-val" id="sumEvent">-</span>
+                    </div>
+                    <div class="summary-row">
+                        <span class="summary-key">Bilet Bölümü</span>
+                        <span class="summary-val" id="sumSection">-</span>
+                    </div>
+                    <div class="summary-row">
+                        <span class="summary-key">Koltuk / Kota</span>
+                        <span class="summary-val" id="sumSeat">-</span>
+                    </div>
+                    <div class="summary-row">
+                        <span class="summary-key">Ödeme Yöntemi</span>
+                        <span class="summary-val mono" id="sumPayment">KREDI_KARTI</span>
+                    </div>
+
+                    <div class="summary-total">
+                        <span class="summary-key" style="font-weight: 700; color: var(--text-secondary);">Toplam Tutar</span>
+                        <span class="summary-total-price" id="sumPrice">0,00 ₺</span>
+                    </div>
+                </div>
+
+                <button type="submit" id="submitPurchaseBtn" class="btn btn-emerald btn-block" style="padding: 0.85rem 1.2rem; font-size: 0.96rem;">
+                    Bileti Satın Al &amp; Ödemeyi Onayla &rarr;
+                </button>
+
+                <div id="clientHint" style="margin-top: 0.65rem; font-size: 0.78rem; color: var(--brand-amber); text-align: center;" class="hidden">
+                    Numaralı bölümde devam etmek için haritadan boş bir koltuk seçiniz.
+                </div>
+
+                <div class="sql-pipeline-note">
+                    <strong>Arka Plan SQL Akışı:</strong><br>
+                    1. <code>EXEC dbo.sp_BiletSatinAl</code> çağrılır.<br>
+                    2. <code>UPDLOCK</code> ile eşzamanlı kontenjan/koltuk çakışması engellenir.<br>
+                    3. <code>dbo.Biletler</code> kaydı oluşur; <code>trg_BiletEklendi_KontenjanDus</code> kalan kontenjanı 1 düşürür.<br>
+                    4. <code>dbo.Odemeler</code> tablosuna 1:1 ödeme işlenir.
+                </div>
+            </div>
+        </aside>
+    </div>
+</form>
+
+<!-- SUNUM DEMO: SQL İŞ KURALI & KISITLAMA TESTİ PANELİ -->
+<details class="demo-details">
+    <summary class="demo-summary">
+        <span>&#129514; Sunum Demo: SQL İş Kuralı &amp; Kısıtlama Testi (sp_BiletSatinAl Canlı Hata Yakalama)</span>
+        <span class="badge badge-iptal">THROW 50003 / 50004 / 50005 / 50007</span>
+    </summary>
+    <div class="demo-body">
+        <p style="margin: 0.85rem 0 0.4rem; font-size: 0.85rem; color: var(--text-secondary);">
+            Jüri / ders sunumu sırasında MS SQL Server tarafındaki <code>THROW</code> iş kurallarının ve <code>ROLLBACK TRANSACTION</code> mekanizmasının canlı çalıştığını göstermek için aşağıdaki test senaryolarını tek tıkla veritabanına gönderebilirsiniz:
+        </p>
+
+        <label style="display: inline-flex; align-items: center; gap: 0.5rem; margin-top: 0.45rem; font-size: 0.83rem; color: #fde68a; cursor: pointer;">
+            <input type="checkbox" id="allowOccupiedClickToggle" onchange="toggleOccupiedSeatMode(this.checked)">
+            <span>Görsel haritadaki kırmızı <strong>DOLU</strong> koltukları da seçilebilir yap (Manuel Çakışma Testi Modu)</span>
+        </label>
+
+        <div class="demo-grid">
+            <!-- Senaryo 1: THROW 50007 Dolu Koltuk Çakışması -->
+            <form method="POST" action="{{ url_for('buy_ticket_view') }}" class="demo-card">
+                <div>
+                    <div class="demo-code">THROW 50007 • UX_Biletler_AktifKoltuk</div>
+                    <div class="demo-title">Dolu Koltuk Satış Engeli</div>
+                    <p class="demo-desc">
+                        Mor ve Ötesi Konseri &bull; A Blok Tribün için zaten aktif satılmış olan <strong>Sıra 1 - Koltuk 1 (KoltukID=1)</strong> koltuğunu tekrar satın almayı dener.
+                    </p>
+                </div>
+                <input type="hidden" name="kullanici_id" value="{{ selected_kullanici_id }}">
+                <input type="hidden" name="etkinlik_id" value="1">
+                <input type="hidden" name="bolum_id" value="1">
+                <input type="hidden" name="koltuk_id" value="1">
+                <input type="hidden" name="odeme_yontemi" value="KREDI_KARTI">
+                <button type="submit" class="btn btn-danger-outline btn-sm btn-block">
+                    Dolu Koltuk Gönder (THROW 50007)
+                </button>
+            </form>
+
+            <!-- Senaryo 2: THROW 50004 Numaralı Bölümde Koltuksuz İstek -->
+            <form method="POST" action="{{ url_for('buy_ticket_view') }}" class="demo-card">
+                <div>
+                    <div class="demo-code">THROW 50004 • KoltukluMu = 1 Kuralı</div>
+                    <div class="demo-title">Koltuksuz Numaralı Bilet Engeli</div>
+                    <p class="demo-desc">
+                        Numaralı <strong>A Blok Tribün</strong> bölümüne <code>@KoltukID = NULL</code> göndererek saklı yordamın zorunlu koltuk kontrolünü test eder.
+                    </p>
+                </div>
+                <input type="hidden" name="kullanici_id" value="{{ selected_kullanici_id }}">
+                <input type="hidden" name="etkinlik_id" value="1">
+                <input type="hidden" name="bolum_id" value="1">
+                <input type="hidden" name="koltuk_id" value="">
+                <input type="hidden" name="odeme_yontemi" value="KREDI_KARTI">
+                <button type="submit" class="btn btn-danger-outline btn-sm btn-block">
+                    Boş KoltukID Gönder (THROW 50004)
+                </button>
+            </form>
+
+            <!-- Senaryo 3: THROW 50005 Kontenjanlı Bölümde Koltuk Gönderme -->
+            <form method="POST" action="{{ url_for('buy_ticket_view') }}" class="demo-card">
+                <div>
+                    <div class="demo-code">THROW 50005 • KoltukluMu = 0 Kuralı</div>
+                    <div class="demo-title">Ayakta Bölüme Koltuk Engeli</div>
+                    <p class="demo-desc">
+                        Kontenjanlı <strong>Sahne Önü Ayakta</strong> (<code>BolumID=3</code>) bölümüne fiziksel <code>@KoltukID = 5</code> göndererek hibrit doğrulamayı test eder.
+                    </p>
+                </div>
+                <input type="hidden" name="kullanici_id" value="{{ selected_kullanici_id }}">
+                <input type="hidden" name="etkinlik_id" value="1">
+                <input type="hidden" name="bolum_id" value="3">
+                <input type="hidden" name="koltuk_id" value="5">
+                <input type="hidden" name="odeme_yontemi" value="KREDI_KARTI">
+                <button type="submit" class="btn btn-danger-outline btn-sm btn-block">
+                    Ayakta Bölüme Koltuk Gönder (THROW 50005)
+                </button>
+            </form>
+
+            <!-- Senaryo 4: THROW 50003 / Son Kontenjan Testi -->
+            <div class="demo-card">
+                <div>
+                    <div class="demo-code">THROW 50003 • CK_BiletBolumleri_KalanKontenjan</div>
+                    <div class="demo-title">Sıfır Kontenjan (Sold-Out) Testi</div>
+                    <p class="demo-desc">
+                        <strong>İstanbul Yaz Müzik Festivali &rarr; Backstage Meet &amp; Greet</strong> bölümü son 1 kontenjana sahiptir (veya tükenmiştir). Kota 0 iken satış denemesi <code>THROW 50003</code> fırlatır.
+                    </p>
+                </div>
+                <a href="{{ url_for('buy_ticket_view', etkinlik_id=3, bolum_id=8, kullanici_id=selected_kullanici_id) }}"
+                   class="btn btn-ghost btn-sm btn-block">
+                    Backstage Bölümüne Geç (BolumID=8) &rarr;
+                </a>
+            </div>
+        </div>
+    </div>
+</details>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const kullaniciSelect = document.getElementById("kullaniciSelect");
+    const etkinlikSelect = document.getElementById("etkinlikSelect");
+    const bolumIdInput = document.getElementById("bolumIdInput");
+    const koltukIdInput = document.getElementById("koltukIdInput");
+    const sectionsContainer = document.getElementById("sectionsContainer");
+    const sectionCountLabel = document.getElementById("sectionCountLabel");
+    const seatedWrapper = document.getElementById("seatedSectionWrapper");
+    const quotaWrapper = document.getElementById("quotaSectionWrapper");
+    const seatRowsContainer = document.getElementById("seatRowsContainer");
+    const seatModeChip = document.getElementById("seatModeChip");
+    const eventTypeBadge = document.getElementById("eventTypeBadge");
+    const submitBtn = document.getElementById("submitPurchaseBtn");
+    const clientHint = document.getElementById("clientHint");
+
+    let allowOccupiedSeatSelection = false;
+    let selectedSeatLabel = "";
+
+    function formatMoneyTR(val) {
+        const num = Number(val || 0);
+        return num.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₺";
+    }
+
+    function getActiveSectionCard() {
+        return sectionsContainer.querySelector(".section-card.selected");
+    }
+
+    window.toggleOccupiedSeatMode = function (enabled) {
+        allowOccupiedSeatSelection = Boolean(enabled);
+        updateSummary();
+    };
+
+    window.updateSummary = function () {
+        const custOpt = kullaniciSelect.options[kullaniciSelect.selectedIndex];
+        const evOpt = etkinlikSelect.options[etkinlikSelect.selectedIndex];
+        const secCard = getActiveSectionCard();
+        const paymentRadio = document.querySelector('input[name="odeme_yontemi"]:checked');
+
+        document.getElementById("sumCustomer").textContent = custOpt ? custOpt.getAttribute("data-name") : "-";
+        document.getElementById("sumEvent").textContent = evOpt ? evOpt.getAttribute("data-title") : "-";
+        document.getElementById("sumPayment").textContent = paymentRadio ? paymentRadio.value : "KREDI_KARTI";
+
+        if (!secCard) {
+            document.getElementById("sumSection").textContent = "-";
+            document.getElementById("sumSeat").textContent = "-";
+            document.getElementById("sumPrice").textContent = "0,00 ₺";
+            return;
+        }
+
+        const bolumAdi = secCard.getAttribute("data-bolum-adi");
+        const koltuklu = secCard.getAttribute("data-koltuklu") === "1";
+        const fiyat = secCard.getAttribute("data-fiyat");
+
+        document.getElementById("sumSection").textContent = bolumAdi;
+        document.getElementById("sumPrice").textContent = formatMoneyTR(fiyat);
+
+        if (koltuklu) {
+            if (koltukIdInput.value) {
+                document.getElementById("sumSeat").textContent = selectedSeatLabel + " (#" + koltukIdInput.value + ")";
+                clientHint.classList.add("hidden");
+                submitBtn.disabled = false;
+                submitBtn.style.opacity = "1";
+            } else {
+                document.getElementById("sumSeat").textContent = "Henüz koltuk seçilmedi";
+                clientHint.classList.remove("hidden");
+                submitBtn.disabled = !allowOccupiedSeatSelection;
+                submitBtn.style.opacity = allowOccupiedSeatSelection ? "1" : "0.65";
+            }
+        } else {
+            document.getElementById("sumSeat").textContent = "Genel Giriş (KoltukID = NULL)";
+            clientHint.classList.add("hidden");
+            submitBtn.disabled = false;
+            submitBtn.style.opacity = "1";
+        }
+    };
+
+    window.handleSeatClick = function (btn) {
+        const isBos = btn.getAttribute("data-bos") === "1";
+        if (!isBos && !allowOccupiedSeatSelection) {
+            return;
+        }
+        seatRowsContainer.querySelectorAll(".seat-tile.selected").forEach(function (el) {
+            el.classList.remove("selected");
+        });
+        btn.classList.add("selected");
+        koltukIdInput.value = btn.getAttribute("data-koltuk-id");
+        selectedSeatLabel = btn.getAttribute("data-label") || ("Koltuk #" + koltukIdInput.value);
+        updateSummary();
+    };
+
+    function renderSeats(siralar) {
+        seatRowsContainer.innerHTML = "";
+        if (!siralar || siralar.length === 0) {
+            seatRowsContainer.innerHTML = '<div style="color: var(--text-muted); font-size: 0.85rem;">Bu bölüme tanımlı koltuk bulunamadı.</div>';
+            return;
+        }
+
+        siralar.forEach(function (row) {
+            const rowDiv = document.createElement("div");
+            rowDiv.className = "seat-row";
+
+            const labelDiv = document.createElement("div");
+            labelDiv.className = "row-label";
+            labelDiv.textContent = "Sıra " + row.sira_no;
+            rowDiv.appendChild(labelDiv);
+
+            row.koltuklar.forEach(function (seat) {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                const bos = Boolean(seat.BosMu);
+                btn.className = "seat-tile " + (bos ? "free" : "occupied");
+                btn.setAttribute("data-koltuk-id", seat.KoltukID);
+                btn.setAttribute(
+                    "data-label",
+                    seat.BlokAd + " • Sıra " + seat.SiraNo + " • Koltuk " + seat.KoltukNo + (bos ? "" : " (DOLU)")
+                );
+                btn.setAttribute("data-bos", bos ? "1" : "0");
+                btn.title = seat.BlokAd + " • Sıra " + seat.SiraNo + " • Koltuk " + seat.KoltukNo + " • " + (bos ? "Boş" : "Dolu");
+                btn.onclick = function () { window.handleSeatClick(btn); };
+
+                const codeSpan = document.createElement("span");
+                codeSpan.className = "seat-code";
+                codeSpan.textContent = "S" + seat.SiraNo + "-K" + seat.KoltukNo;
+
+                const stateSpan = document.createElement("span");
+                stateSpan.className = "seat-state";
+                stateSpan.textContent = bos ? "BOŞ" : "DOLU";
+
+                btn.appendChild(codeSpan);
+                btn.appendChild(stateSpan);
+                rowDiv.appendChild(btn);
+            });
+
+            seatRowsContainer.appendChild(rowDiv);
+        });
+    }
+
+    async function loadSeatsForSection(etkinlikId, bolumId) {
+        seatRowsContainer.innerHTML = '<div style="color: var(--text-muted); font-size: 0.85rem;">Koltuk haritası yükleniyor...</div>';
+        try {
+            const resp = await fetch("/api/etkinlik/" + etkinlikId + "/bolum/" + bolumId + "/koltuklar");
+            if (!resp.ok) throw new Error("Koltuk verisi alınamadı");
+            const data = await resp.json();
+            renderSeats(data.siralar || []);
+        } catch (err) {
+            seatRowsContainer.innerHTML = '<div style="color: #fca5a5; font-size: 0.85rem;">Koltuk haritası yüklenirken hata oluştu.</div>';
+        }
+    }
+
+    window.selectSectionCard = function (cardEl) {
+        sectionsContainer.querySelectorAll(".section-card").forEach(function (c) {
+            c.classList.remove("selected");
+        });
+        cardEl.classList.add("selected");
+
+        const bolumId = cardEl.getAttribute("data-bolum-id");
+        const koltuklu = cardEl.getAttribute("data-koltuklu") === "1";
+        bolumIdInput.value = bolumId;
+        koltukIdInput.value = "";
+        selectedSeatLabel = "";
+
+        if (koltuklu) {
+            seatedWrapper.classList.remove("hidden");
+            quotaWrapper.classList.add("hidden");
+            seatModeChip.className = "badge badge-numarali";
+            seatModeChip.textContent = "KoltukluMu = 1 (Fiziksel Koltuk Seçimi)";
+            loadSeatsForSection(etkinlikSelect.value, bolumId);
+        } else {
+            seatedWrapper.classList.add("hidden");
+            quotaWrapper.classList.remove("hidden");
+            seatModeChip.className = "badge badge-kontenjan";
+            seatModeChip.textContent = "KoltukluMu = 0 (Genel Giriş Kota)";
+        }
+
+        updateSummary();
+    };
+
+    etkinlikSelect.addEventListener("change", async function () {
+        const etkinlikId = etkinlikSelect.value;
+        const evOpt = etkinlikSelect.options[etkinlikSelect.selectedIndex];
+        const satisTipi = evOpt ? evOpt.getAttribute("data-type") : "KARMA";
+
+        if (eventTypeBadge) {
+            eventTypeBadge.textContent = satisTipi;
+            eventTypeBadge.className = "badge " + (
+                satisTipi === "KARMA" ? "badge-karma" :
+                satisTipi === "NUMARALI" ? "badge-numarali" : "badge-kontenjan"
+            );
+        }
+
+        sectionsContainer.innerHTML = '<div style="color: var(--text-muted); font-size: 0.85rem;">Bilet bölümleri yükleniyor...</div>';
+        koltukIdInput.value = "";
+        selectedSeatLabel = "";
+
+        try {
+            const resp = await fetch("/api/etkinlik/" + etkinlikId + "/bolumler");
+            if (!resp.ok) throw new Error("Bölümler alınamadı");
+            const data = await resp.json();
+            const bolumler = data.bolumler || [];
+            sectionCountLabel.textContent = bolumler.length + " bölüm listelendi";
+            sectionsContainer.innerHTML = "";
+
+            bolumler.forEach(function (s, idx) {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "section-card" + (idx === 0 ? " selected" : "") + (s.KalanKontenjan <= 0 ? " sold-out" : "");
+                btn.setAttribute("data-bolum-id", s.BolumID);
+                btn.setAttribute("data-bolum-adi", s.BolumAdi);
+                btn.setAttribute("data-koltuklu", s.KoltukluMu ? "1" : "0");
+                btn.setAttribute("data-fiyat", s.BirimFiyat);
+                btn.setAttribute("data-kalan", s.KalanKontenjan);
+                btn.setAttribute("data-toplam", s.ToplamKontenjan);
+                btn.onclick = function () { window.selectSectionCard(btn); };
+
+                const badgeClass = s.KoltukluMu ? "badge-numarali" : "badge-kontenjan";
+                const badgeText = s.KoltukluMu ? "Numaralı Koltuk" : "Kontenjan / Ayakta";
+
+                btn.innerHTML =
+                    '<div class="section-card-head">' +
+                        '<span class="section-name"></span>' +
+                        '<span class="badge ' + badgeClass + '">' + badgeText + '</span>' +
+                    '</div>' +
+                    '<div class="section-price">' + formatMoneyTR(s.BirimFiyat) + '</div>' +
+                    '<div class="section-quota tabular">' +
+                        '<span>Kalan Kontenjan:</span>' +
+                        '<strong>' + s.KalanKontenjan + ' / ' + s.ToplamKontenjan + '</strong>' +
+                    '</div>';
+                btn.querySelector(".section-name").textContent = s.BolumAdi;
+                sectionsContainer.appendChild(btn);
+            });
+
+            const firstCard = sectionsContainer.querySelector(".section-card");
+            if (firstCard) {
+                window.selectSectionCard(firstCard);
+            } else {
+                bolumIdInput.value = "";
+                updateSummary();
+            }
+        } catch (err) {
+            sectionsContainer.innerHTML = '<div style="color: #fca5a5; font-size: 0.85rem;">Bölüm bilgileri alınırken hata oluştu.</div>';
+        }
+    });
+
+    kullaniciSelect.addEventListener("change", updateSummary);
+
+    // İlk sayfa yüklenişinde özeti senkronize et
+    updateSummary();
+})();
+</script>
+{% endblock %}

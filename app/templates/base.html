@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Etkinlik &amp; Bilet Satış Yönetim Sistemi{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header class="navbar">
+        <div class="container navbar-inner">
+            <a href="{{ url_for('index') }}" class="brand">
+                <div class="brand-icon">EB</div>
+                <div class="brand-text">
+                    <span class="brand-title">Etkinlik &amp; Bilet Yönetim Sistemi</span>
+                    <span class="brand-sub">MS SQL Server • Hibrit Kontenjan &amp; Koltuk Mimarisi</span>
+                </div>
+            </a>
+
+            <nav class="nav-links" aria-label="Ana Gezinti">
+                <a href="{{ url_for('index') }}"
+                   class="nav-link {% if request.endpoint == 'index' %}active{% endif %}">
+                    <span>Etkinlik Vitrini</span>
+                </a>
+                <a href="{{ url_for('buy_ticket_view') }}"
+                   class="nav-link {% if request.endpoint == 'buy_ticket_view' %}active{% endif %}">
+                    <span>Canlı Bilet Satın Al</span>
+                </a>
+                <a href="{{ url_for('my_tickets') }}"
+                   class="nav-link {% if request.endpoint == 'my_tickets' %}active{% endif %}">
+                    <span>Biletlerim &amp; İptal</span>
+                </a>
+                <a href="{{ url_for('report_view') }}"
+                   class="nav-link {% if request.endpoint == 'report_view' %}active{% endif %}">
+                    <span>Ciro &amp; Doluluk Raporu</span>
+                </a>
+            </nav>
+
+            <div class="db-pill" title="EREN\SQLEXPRESS üzerinde EtkinlikBiletDB bağlı">
+                <span class="db-dot"></span>
+                <span>EtkinlikBiletDB</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <div class="container">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="flash-stack" role="status" aria-live="polite">
+                        {% for category, message in messages %}
+                            <div class="alert {% if category == 'success' %}alert-success{% else %}alert-danger{% endif %}">
+                                <div class="alert-body">
+                                    <span class="alert-icon">
+                                        {% if category == 'success' %}&#10004;{% else %}&#9888;{% endif %}
+                                    </span>
+                                    <div>
+                                        <strong>
+                                            {% if category == 'success' %}
+                                                SQL Transaction Başarılı
+                                            {% else %}
+                                                Veritabanı Kural / Kısıtlama Uyarısı
+                                            {% endif %}
+                                        </strong>
+                                        <div>{{ message }}</div>
+                                    </div>
+                                </div>
+                                <button type="button" class="alert-close" onclick="this.parentElement.remove()" aria-label="Kapat">&times;</button>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="container footer-inner">
+            <div>
+                <strong>Etkinlik ve Bilet Satış / Kontenjan Yönetim Sistemi</strong> — Veritabanı Yönetim Sistemleri Projesi
+            </div>
+            <div class="mono">
+                3NF • sp_BiletSatinAl • sp_BiletIptal • Triggers • UX_Biletler_AktifKoltuk • vw_EtkinlikRaporu
+            </div>
+        </div>
+    </footer>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

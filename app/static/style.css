@@ -1,0 +1,1342 @@
+/* ============================================================================
+   ETKİNLİK & BİLET SATIŞ / KONTENJAN YÖNETİM SİSTEMİ
+   Self-Contained Modern Dark Mode UI (Offline Sunum Uyumlu)
+============================================================================ */
+
+:root {
+    --bg-base: #0b0f19;
+    --bg-surface: #111827;
+    --bg-elevated: #172033;
+    --bg-card-hover: #1e293b;
+    --bg-input: #0f172a;
+
+    --border-subtle: rgba(148, 163, 184, 0.14);
+    --border-strong: rgba(148, 163, 184, 0.28);
+    --border-accent: rgba(99, 102, 241, 0.45);
+
+    --text-primary: #f8fafc;
+    --text-secondary: #cbd5e1;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+
+    --brand-primary: #6366f1;
+    --brand-primary-hover: #4f46e5;
+    --brand-cyan: #38bdf8;
+    --brand-violet: #a855f7;
+    --brand-emerald: #10b981;
+    --brand-amber: #f59e0b;
+    --brand-crimson: #ef4444;
+
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-pill: 9999px;
+
+    --shadow-card: 0 10px 30px -10px rgba(0, 0, 0, 0.55);
+    --shadow-glow: 0 0 24px rgba(99, 102, 241, 0.18);
+
+    --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    font-size: 16px;
+    scroll-behavior: smooth;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--bg-base);
+    background-image:
+        radial-gradient(circle at 12% 0%, rgba(99, 102, 241, 0.13), transparent 36%),
+        radial-gradient(circle at 88% 4%, rgba(56, 189, 248, 0.10), transparent 34%);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.tabular {
+    font-variant-numeric: tabular-nums;
+}
+
+.mono {
+    font-family: var(--font-mono);
+}
+
+.container {
+    width: 100%;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 1.5rem;
+}
+
+/* ============================================================================
+   ÜST GEZİNTİ ÇUBUĞU (NAVBAR)
+============================================================================ */
+.navbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(11, 15, 25, 0.86);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.navbar-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 70px;
+    flex-wrap: wrap;
+    padding: 0.5rem 0;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.brand-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    background: linear-gradient(135deg, var(--brand-primary), var(--brand-violet));
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 1.1rem;
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4);
+}
+
+.brand-text {
+    display: flex;
+    flex-direction: column;
+}
+
+.brand-title {
+    font-weight: 700;
+    font-size: 1.02rem;
+    letter-spacing: -0.01em;
+    color: var(--text-primary);
+}
+
+.brand-sub {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+}
+
+.nav-links {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+}
+
+.nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.52rem 0.95rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    border: 1px solid transparent;
+    transition: all 0.16s ease;
+}
+
+.nav-link:hover {
+    color: var(--text-primary);
+    background: rgba(148, 163, 184, 0.08);
+}
+
+.nav-link.active {
+    color: #ffffff;
+    background: rgba(99, 102, 241, 0.18);
+    border-color: rgba(99, 102, 241, 0.45);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.db-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: var(--radius-pill);
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid rgba(16, 185, 129, 0.28);
+    color: #6ee7b7;
+    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    font-weight: 600;
+}
+
+.db-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--brand-emerald);
+    box-shadow: 0 0 8px var(--brand-emerald);
+}
+
+/* ============================================================================
+   ANA İÇERİK & BAŞLIKLAR
+============================================================================ */
+.main-content {
+    flex: 1;
+    padding: 2rem 0 3.5rem;
+}
+
+.page-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.25rem;
+    margin-bottom: 1.75rem;
+    flex-wrap: wrap;
+}
+
+.page-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--brand-cyan);
+    margin-bottom: 0.35rem;
+    font-family: var(--font-mono);
+}
+
+.page-title {
+    margin: 0;
+    font-size: 1.75rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+}
+
+.page-subtitle {
+    margin: 0.35rem 0 0;
+    color: var(--text-muted);
+    font-size: 0.94rem;
+    max-width: 740px;
+}
+
+/* ============================================================================
+   FLASH BİLDİRİM KUTULARI (SQL TRANSACTION & HATA UYARILARI)
+============================================================================ */
+.flash-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+}
+
+.alert {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.2rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.92rem;
+    line-height: 1.5;
+    box-shadow: var(--shadow-card);
+}
+
+.alert-body {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.alert-icon {
+    font-size: 1.15rem;
+    line-height: 1.3;
+    flex-shrink: 0;
+}
+
+.alert-success {
+    background: linear-gradient(90deg, rgba(16, 185, 129, 0.16), rgba(17, 24, 39, 0.95));
+    border-color: rgba(16, 185, 129, 0.45);
+    color: #d1fae5;
+}
+
+.alert-danger {
+    background: linear-gradient(90deg, rgba(239, 68, 68, 0.18), rgba(17, 24, 39, 0.95));
+    border-color: rgba(239, 68, 68, 0.5);
+    color: #fee2e2;
+}
+
+.alert-close {
+    background: transparent;
+    border: none;
+    color: inherit;
+    opacity: 0.7;
+    cursor: pointer;
+    font-size: 1.15rem;
+    padding: 0 0.25rem;
+}
+
+.alert-close:hover {
+    opacity: 1;
+}
+
+/* ============================================================================
+   KPI ÖZET KARTLARI
+============================================================================ */
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.1rem;
+    margin-bottom: 2rem;
+}
+
+.kpi-card {
+    background: linear-gradient(180deg, var(--bg-elevated), var(--bg-surface));
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 1.2rem 1.3rem;
+    box-shadow: var(--shadow-card);
+    position: relative;
+    overflow: hidden;
+}
+
+.kpi-card::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: var(--kpi-accent, var(--brand-primary));
+}
+
+.kpi-card.accent-indigo { --kpi-accent: var(--brand-primary); }
+.kpi-card.accent-emerald { --kpi-accent: var(--brand-emerald); }
+.kpi-card.accent-amber { --kpi-accent: var(--brand-amber); }
+.kpi-card.accent-cyan { --kpi-accent: var(--brand-cyan); }
+.kpi-card.accent-crimson { --kpi-accent: var(--brand-crimson); }
+
+.kpi-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.kpi-value {
+    margin-top: 0.45rem;
+    font-size: 1.75rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.kpi-meta {
+    margin-top: 0.35rem;
+    font-size: 0.78rem;
+    color: var(--text-dim);
+}
+
+/* ============================================================================
+   ROZETLER (BADGES) & DURUM ETİKETLERİ
+============================================================================ */
+.badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    padding: 0.24rem 0.65rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.73rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+
+.badge-category {
+    background: rgba(148, 163, 184, 0.12);
+    border-color: rgba(148, 163, 184, 0.22);
+    color: var(--text-secondary);
+}
+
+/* SatisTipi Rozetleri */
+.badge-karma {
+    background: rgba(168, 85, 247, 0.16);
+    border-color: rgba(168, 85, 247, 0.42);
+    color: #e9d5ff;
+}
+
+.badge-numarali {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.42);
+    color: #bae6fd;
+}
+
+.badge-kontenjan {
+    background: rgba(245, 158, 11, 0.16);
+    border-color: rgba(245, 158, 11, 0.42);
+    color: #fde68a;
+}
+
+/* Durum & Ödeme Rozetleri */
+.badge-aktif,
+.badge-tamamlandi {
+    background: rgba(16, 185, 129, 0.15);
+    border-color: rgba(16, 185, 129, 0.4);
+    color: #6ee7b7;
+}
+
+.badge-iptal,
+.badge-iade {
+    background: rgba(239, 68, 68, 0.15);
+    border-color: rgba(239, 68, 68, 0.4);
+    color: #fca5a5;
+}
+
+.badge-neutral {
+    background: rgba(100, 116, 139, 0.18);
+    border-color: rgba(100, 116, 139, 0.35);
+    color: #cbd5e1;
+}
+
+/* ============================================================================
+   BUTONLAR
+============================================================================ */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.65rem 1.15rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.88rem;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.16s ease;
+    text-decoration: none;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, var(--brand-primary), #4f46e5);
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
+}
+
+.btn-primary:hover {
+    background: linear-gradient(135deg, #4f46e5, #4338ca);
+    transform: translateY(-1px);
+}
+
+.btn-emerald {
+    background: linear-gradient(135deg, #10b981, #059669);
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
+}
+
+.btn-emerald:hover {
+    background: linear-gradient(135deg, #059669, #047857);
+    transform: translateY(-1px);
+}
+
+.btn-danger-outline {
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(239, 68, 68, 0.42);
+    color: #fca5a5;
+}
+
+.btn-danger-outline:hover {
+    background: rgba(239, 68, 68, 0.24);
+    border-color: rgba(239, 68, 68, 0.7);
+    color: #ffffff;
+}
+
+.btn-ghost {
+    background: rgba(148, 163, 184, 0.08);
+    border-color: var(--border-subtle);
+    color: var(--text-secondary);
+}
+
+.btn-ghost:hover {
+    background: rgba(148, 163, 184, 0.16);
+    color: var(--text-primary);
+}
+
+.btn-sm {
+    padding: 0.42rem 0.78rem;
+    font-size: 0.8rem;
+}
+
+.btn-block {
+    width: 100%;
+}
+
+/* ============================================================================
+   1. EKRAN: ETKİNLİK KARTLARI & İLERLEME ÇUBUKLARI
+============================================================================ */
+.events-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 1.35rem;
+}
+
+.event-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-surface) 100%);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 1.4rem;
+    box-shadow: var(--shadow-card);
+    transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.event-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--border-accent);
+}
+
+.event-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.85rem;
+}
+
+.event-title {
+    margin: 0 0 0.75rem;
+    font-size: 1.22rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1.3;
+}
+
+.event-meta-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.42rem;
+    margin-bottom: 1.15rem;
+    font-size: 0.87rem;
+    color: var(--text-secondary);
+}
+
+.event-meta-item {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+}
+
+.meta-icon {
+    width: 18px;
+    text-align: center;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.progress-box {
+    background: rgba(11, 15, 25, 0.55);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 0.85rem 0.95rem;
+    margin-bottom: 1.15rem;
+}
+
+.progress-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.8rem;
+    margin-bottom: 0.45rem;
+}
+
+.progress-track {
+    width: 100%;
+    height: 8px;
+    background: rgba(148, 163, 184, 0.14);
+    border-radius: var(--radius-pill);
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(90deg, var(--brand-primary), var(--brand-cyan));
+    transition: width 0.35s ease;
+}
+
+.progress-fill.high {
+    background: linear-gradient(90deg, var(--brand-amber), var(--brand-crimson));
+}
+
+.progress-fill.zero {
+    width: 0% !important;
+}
+
+.progress-sub {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.42rem;
+    font-size: 0.76rem;
+    color: var(--text-muted);
+}
+
+.event-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border-subtle);
+}
+
+.price-label {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.price-range {
+    font-size: 1.08rem;
+    font-weight: 800;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+   2. EKRAN: CANLI BİLET SATIN ALMA & GÖRSEL KOLTUK SEÇİCİ
+============================================================================ */
+.buy-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+}
+
+.panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    padding: 1.4rem;
+    box-shadow: var(--shadow-card);
+}
+
+.panel + .panel {
+    margin-top: 1.25rem;
+}
+
+.panel-title {
+    margin: 0 0 1rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.step-num {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: rgba(99, 102, 241, 0.22);
+    border: 1px solid rgba(99, 102, 241, 0.5);
+    color: #c7d2fe;
+    font-size: 0.78rem;
+    font-weight: 800;
+    margin-right: 0.45rem;
+}
+
+.form-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.42rem;
+}
+
+.form-label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.form-select,
+.form-input {
+    width: 100%;
+    padding: 0.68rem 0.85rem;
+    background: var(--bg-input);
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    font-size: 0.9rem;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-select:focus,
+.form-input:focus {
+    border-color: var(--brand-primary);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+}
+
+/* Bölüm Kartları (BiletBolumleri) */
+.sections-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+    gap: 0.85rem;
+}
+
+.section-card {
+    background: var(--bg-elevated);
+    border: 1.5px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 1rem;
+    cursor: pointer;
+    text-align: left;
+    color: inherit;
+    font-family: inherit;
+    transition: all 0.16s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.section-card:hover {
+    border-color: var(--border-strong);
+    background: var(--bg-card-hover);
+}
+
+.section-card.selected {
+    border-color: var(--brand-primary);
+    background: rgba(99, 102, 241, 0.13);
+    box-shadow: 0 0 0 1px var(--brand-primary), var(--shadow-glow);
+}
+
+.section-card.sold-out {
+    border-color: rgba(239, 68, 68, 0.35);
+    opacity: 0.85;
+}
+
+.section-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.section-name {
+    font-weight: 700;
+    font-size: 0.96rem;
+    color: var(--text-primary);
+}
+
+.section-price {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--brand-cyan);
+    font-variant-numeric: tabular-nums;
+}
+
+.section-quota {
+    font-size: 0.79rem;
+    color: var(--text-muted);
+    display: flex;
+    justify-content: space-between;
+}
+
+/* SAHNE (STAGE) ve GÖRSEL KOLTUK HARİTASI */
+.stage-arena {
+    background: #0d1322;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 1.35rem 1.15rem;
+}
+
+.stage-banner {
+    max-width: 460px;
+    margin: 0 auto 1.5rem;
+    padding: 0.6rem 1.5rem;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    font-weight: 800;
+    letter-spacing: 0.24em;
+    color: #e0e7ff;
+    background: linear-gradient(180deg, rgba(99, 102, 241, 0.32), rgba(99, 102, 241, 0.05));
+    border-top: 3px solid var(--brand-primary);
+    border-radius: 50% 50% 10px 10px / 18px 18px 6px 6px;
+    box-shadow: 0 -6px 24px rgba(99, 102, 241, 0.25);
+}
+
+.seat-legend {
+    display: flex;
+    justify-content: center;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.25rem;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.legend-swatch {
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+    border: 1px solid transparent;
+}
+
+.swatch-free {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(16, 185, 129, 0.55);
+}
+
+.swatch-selected {
+    background: var(--brand-primary);
+    border-color: #a5b4fc;
+}
+
+.swatch-occupied {
+    background: rgba(239, 68, 68, 0.18);
+    border-color: rgba(239, 68, 68, 0.5);
+}
+
+.seat-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    align-items: center;
+}
+
+.seat-row {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.row-label {
+    min-width: 64px;
+    font-size: 0.76rem;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: var(--text-muted);
+    text-align: right;
+    padding-right: 0.35rem;
+}
+
+.seat-tile {
+    min-width: 72px;
+    height: 50px;
+    padding: 0.3rem 0.5rem;
+    border-radius: 9px;
+    font-family: var(--font-mono);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.1rem;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    border: 1.5px solid transparent;
+}
+
+.seat-tile .seat-code {
+    font-size: 0.8rem;
+    font-weight: 800;
+}
+
+.seat-tile .seat-state {
+    font-size: 0.64rem;
+    letter-spacing: 0.04em;
+    opacity: 0.9;
+}
+
+.seat-tile.free {
+    background: rgba(16, 185, 129, 0.13);
+    border-color: rgba(16, 185, 129, 0.45);
+    color: #a7f3d0;
+}
+
+.seat-tile.free:hover {
+    background: rgba(16, 185, 129, 0.26);
+    transform: translateY(-2px);
+}
+
+.seat-tile.selected {
+    background: linear-gradient(135deg, var(--brand-primary), #4338ca);
+    border-color: #c7d2fe;
+    color: #ffffff;
+    box-shadow: 0 0 16px rgba(99, 102, 241, 0.65);
+    transform: translateY(-2px);
+}
+
+.seat-tile.occupied {
+    background: rgba(239, 68, 68, 0.15);
+    border-color: rgba(239, 68, 68, 0.42);
+    color: #fca5a5;
+    cursor: not-allowed;
+    opacity: 0.82;
+}
+
+/* Kontenjanlı (Koltuksuz) Mimari Bilgi Kutusu */
+.quota-arch-box {
+    background: linear-gradient(90deg, rgba(245, 158, 11, 0.13), rgba(17, 24, 39, 0.9));
+    border: 1px solid rgba(245, 158, 11, 0.42);
+    border-radius: var(--radius-md);
+    padding: 1.15rem 1.25rem;
+    color: #fef3c7;
+}
+
+.quota-arch-title {
+    font-weight: 800;
+    font-size: 0.95rem;
+    margin-bottom: 0.35rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #fde68a;
+}
+
+.quota-arch-desc {
+    margin: 0;
+    font-size: 0.87rem;
+    color: #fde68a;
+    opacity: 0.92;
+}
+
+/* Ödeme Yöntemi Seçici Kartlar */
+.payment-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.65rem;
+}
+
+.payment-radio {
+    position: relative;
+}
+
+.payment-radio input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.payment-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 0.75rem 0.5rem;
+    background: var(--bg-elevated);
+    border: 1.5px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    text-align: center;
+    transition: all 0.15s ease;
+}
+
+.payment-radio input:checked + .payment-tile {
+    border-color: var(--brand-emerald);
+    background: rgba(16, 185, 129, 0.14);
+    color: #ffffff;
+}
+
+/* Sağ Sipariş Özeti Kutusu */
+.summary-sticky {
+    position: sticky;
+    top: 90px;
+}
+
+.summary-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin: 1rem 0 1.25rem;
+    padding: 1rem;
+    background: var(--bg-base);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+}
+
+.summary-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+    font-size: 0.86rem;
+}
+
+.summary-key {
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.summary-val {
+    color: var(--text-primary);
+    font-weight: 600;
+    text-align: right;
+}
+
+.summary-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 0.85rem;
+    border-top: 1px dashed var(--border-strong);
+}
+
+.summary-total-price {
+    font-size: 1.45rem;
+    font-weight: 800;
+    color: var(--brand-emerald);
+    font-variant-numeric: tabular-nums;
+}
+
+.sql-pipeline-note {
+    margin-top: 1rem;
+    padding: 0.8rem 0.9rem;
+    border-radius: var(--radius-sm);
+    background: rgba(99, 102, 241, 0.08);
+    border: 1px solid rgba(99, 102, 241, 0.24);
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+}
+
+/* Sunum Demo: SQL İş Kuralı & Kısıtlama Testi Paneli */
+.demo-details {
+    margin-top: 1.25rem;
+    background: linear-gradient(180deg, rgba(239, 68, 68, 0.08), var(--bg-surface));
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+}
+
+.demo-summary {
+    padding: 1rem 1.25rem;
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 0.92rem;
+    color: #fecaca;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    user-select: none;
+    list-style: none;
+}
+
+.demo-summary::-webkit-details-marker {
+    display: none;
+}
+
+.demo-body {
+    padding: 0 1.25rem 1.25rem;
+    border-top: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+.demo-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 0.8rem;
+    margin-top: 0.9rem;
+}
+
+.demo-card {
+    background: rgba(11, 15, 25, 0.75);
+    border: 1px solid rgba(239, 68, 68, 0.28);
+    border-radius: var(--radius-md);
+    padding: 0.9rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.7rem;
+}
+
+.demo-code {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: #fca5a5;
+    font-weight: 700;
+}
+
+.demo-title {
+    font-weight: 700;
+    font-size: 0.88rem;
+    color: var(--text-primary);
+    margin: 0.2rem 0;
+}
+
+.demo-desc {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin: 0;
+}
+
+/* ============================================================================
+   3. & 4. EKRAN: FİLTRE ÇUBUĞU VE VERİ TABLOLARI
+============================================================================ */
+.filter-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding: 1rem 1.2rem;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    margin-bottom: 1.35rem;
+}
+
+.filter-pills {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+
+.filter-pill {
+    padding: 0.42rem 0.85rem;
+    border-radius: var(--radius-pill);
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    transition: all 0.15s ease;
+}
+
+.filter-pill:hover {
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+}
+
+.filter-pill.active {
+    background: var(--brand-primary);
+    border-color: var(--brand-primary);
+    color: #ffffff;
+}
+
+.table-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+}
+
+.table-responsive {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.86rem;
+}
+
+.data-table th {
+    text-align: left;
+    padding: 0.9rem 1rem;
+    background: rgba(11, 15, 25, 0.7);
+    color: var(--text-muted);
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid var(--border-subtle);
+    white-space: nowrap;
+}
+
+.data-table td {
+    padding: 0.95rem 1rem;
+    border-bottom: 1px solid var(--border-subtle);
+    vertical-align: middle;
+    color: var(--text-secondary);
+}
+
+.data-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.data-table tbody tr:hover {
+    background: rgba(148, 163, 184, 0.04);
+}
+
+.data-table tbody tr.row-cancelled {
+    opacity: 0.72;
+    background: rgba(239, 68, 68, 0.03);
+}
+
+.data-table tbody tr.row-zero-sales {
+    background: rgba(56, 189, 248, 0.04);
+}
+
+.uuid-chip {
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid var(--border-subtle);
+    font-family: var(--font-mono);
+    font-size: 0.73rem;
+    color: #93c5fd;
+    max-width: 175px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.seat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.24rem 0.6rem;
+    border-radius: 6px;
+    font-size: 0.77rem;
+    font-weight: 600;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    color: #bae6fd;
+    white-space: nowrap;
+}
+
+.seat-chip.quota {
+    background: rgba(245, 158, 11, 0.12);
+    border-color: rgba(245, 158, 11, 0.3);
+    color: #fde68a;
+}
+
+.mini-bar-wrap {
+    min-width: 130px;
+}
+
+.mini-bar-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.76rem;
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.empty-state {
+    padding: 3rem 1.5rem;
+    text-align: center;
+    color: var(--text-muted);
+}
+
+.sql-callout {
+    margin-bottom: 1.35rem;
+    padding: 1rem 1.25rem;
+    border-radius: var(--radius-md);
+    background: linear-gradient(90deg, rgba(56, 189, 248, 0.11), rgba(17, 24, 39, 0.92));
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+/* ============================================================================
+   ALT BİLGİ (FOOTER) & DUYARLI (RESPONSIVE) KURALLAR
+============================================================================ */
+.footer {
+    border-top: 1px solid var(--border-subtle);
+    background: rgba(11, 15, 25, 0.9);
+    padding: 1.25rem 0;
+    font-size: 0.8rem;
+    color: var(--text-dim);
+}
+
+.footer-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.hidden {
+    display: none !important;
+}
+
+@media (max-width: 1024px) {
+    .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .buy-layout {
+        grid-template-columns: 1fr;
+    }
+    .summary-sticky {
+        position: static;
+    }
+}
+
+@media (max-width: 640px) {
+    .kpi-grid,
+    .form-grid-2,
+    .payment-options,
+    .events-grid {
+        grid-template-columns: 1fr;
+    }
+    .row-label {
+        width: 100%;
+        text-align: center;
+    }
+}
