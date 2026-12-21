@@ -93,7 +93,7 @@ VALUES
     (4,  N'Balkon Ön Sıra',         1, 1350.00,  10,   9),
     (6,  N'Tribün A Numaralı',      1, 1600.00,  15,  12),
     (6,  N'Çim Alan Ayakta',        0,  950.00, 120, 118),
-    (7,  N'Protokol Antik Sahne',   1, 2200.00,  10,   7),
+    (7,  N'Protokol Antik Sahne',   1, 2200.00,  10,   0),
     (8,  N'Ana Salon Numaralı',     1,  900.00,  10,   8),
     (8,  N'Avlu Ayakta Genel',      0,  550.00,  80,  78),
     (9,  N'Salon A Arena',          1,  450.00,  10,   8),
@@ -145,7 +145,14 @@ VALUES
     (8, 16, 15, NULL, 550.00, '2026-06-18 11:40:00', N'IPTAL'),
     (9, 17,  4,  25,  450.00, '2026-05-01 18:00:00', N'AKTIF'),
     (9, 17,  7,  26,  450.00, '2026-05-02 19:15:00', N'AKTIF'),
-    (9, 18, 11,  32,  300.00, '2026-05-03 20:30:00', N'AKTIF');
+    (9, 18, 11,  32,  300.00, '2026-05-03 20:30:00', N'AKTIF'),
+    (7, 14, 11,  69, 2200.00, '2026-06-18 14:00:00', N'AKTIF'),
+    (7, 14, 12,  70, 2200.00, '2026-06-18 14:10:00', N'AKTIF'),
+    (7, 14, 13,  71, 2200.00, '2026-06-18 14:20:00', N'AKTIF'),
+    (7, 14, 14,  72, 2200.00, '2026-06-18 14:30:00', N'AKTIF'),
+    (7, 14, 15,  73, 2200.00, '2026-06-18 14:40:00', N'AKTIF'),
+    (7, 14,  4,  74, 2200.00, '2026-06-18 14:50:00', N'AKTIF'),
+    (7, 14,  7,  75, 2200.00, '2026-06-18 15:00:00', N'AKTIF');
 
 INSERT INTO dbo.Odemeler
     (BiletID, Tutar, OdemeYontemi, OdemeDurumu, OdemeTarihi)
@@ -191,7 +198,14 @@ VALUES
     (39,  550.00, N'BANKA_KARTI', N'IADE_EDILDI', '2026-06-18 14:00:00'),
     (40,  450.00, N'KREDI_KARTI', N'TAMAMLANDI',  '2026-05-01 18:00:02'),
     (41,  450.00, N'BANKA_KARTI', N'TAMAMLANDI',  '2026-05-02 19:15:03'),
-    (42,  300.00, N'HAVALE',      N'TAMAMLANDI',  '2026-05-03 20:30:05');
+    (42,  300.00, N'HAVALE',      N'TAMAMLANDI',  '2026-05-03 20:30:05'),
+    (43, 2200.00, N'KREDI_KARTI', N'TAMAMLANDI',  '2026-06-18 14:00:02'),
+    (44, 2200.00, N'BANKA_KARTI', N'TAMAMLANDI',  '2026-06-18 14:10:03'),
+    (45, 2200.00, N'HAVALE',      N'TAMAMLANDI',  '2026-06-18 14:20:05'),
+    (46, 2200.00, N'KREDI_KARTI', N'TAMAMLANDI',  '2026-06-18 14:30:02'),
+    (47, 2200.00, N'KREDI_KARTI', N'TAMAMLANDI',  '2026-06-18 14:40:04'),
+    (48, 2200.00, N'BANKA_KARTI', N'TAMAMLANDI',  '2026-06-18 14:50:02'),
+    (49, 2200.00, N'HAVALE',      N'TAMAMLANDI',  '2026-06-18 15:00:06');
 GO
 
 CREATE OR ALTER VIEW dbo.vw_EtkinlikRaporu
