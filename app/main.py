@@ -1,5 +1,3 @@
-"""Flask Web Uygulaması — Etkinlik ve Bilet Satış / Kontenjan Yönetim Sistemi."""
-
 from __future__ import annotations
 
 import os
@@ -10,15 +8,13 @@ from typing import Any
 
 from flask import Flask, flash, jsonify, redirect, render_template, request, url_for
 
-# Hem proje kökünden (`python app/main.py`) hem `app/` dizininden (`python main.py`)
-# sorunsuz çalışması için sys.path yapılandırması:
 APP_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = APP_DIR.parent
 for _path in (str(PROJECT_ROOT), str(APP_DIR)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-import db  # noqa: E402
+import db
 
 app = Flask(
     __name__,
@@ -49,10 +45,9 @@ PAYMENT_LABELS = {
     "HAVALE": "Havale / EFT",
 }
 
-
 @app.template_filter("tr_money")
 def tr_money_filter(value: Any) -> str:
-    """Sayısal tutarı Türkçe para biçimine (1.250,00) dönüştürür."""
+
     try:
         amount = float(value or 0.0)
     except (TypeError, ValueError):
@@ -60,10 +55,9 @@ def tr_money_filter(value: Any) -> str:
     formatted = f"{amount:,.2f}"
     return formatted.replace(",", "_").replace(".", ",").replace("_", ".")
 
-
 @app.template_filter("tr_date")
 def tr_date_filter(value: Any) -> str:
-    """Tarih/saat değerini '18 Temmuz 2026 • 21:00' biçiminde döndürür."""
+
     if value is None:
         return "-"
     if isinstance(value, datetime):
@@ -71,27 +65,24 @@ def tr_date_filter(value: Any) -> str:
         return f"{value.day} {month_name} {value.year} • {value.strftime('%H:%M')}"
     return str(value)
 
-
 @app.template_filter("tr_datetime_short")
 def tr_datetime_short_filter(value: Any) -> str:
-    """Tarih/saat değerini '01.06.2026 14:15' biçiminde döndürür."""
+
     if value is None:
         return "-"
     if isinstance(value, datetime):
         return value.strftime("%d.%m.%Y %H:%M")
     return str(value)
 
-
 @app.template_filter("payment_label")
 def payment_label_filter(value: Any) -> str:
-    """Ödeme yöntemi kodunu okunabilir Türkçe etikete dönüştürür."""
+
     if not value:
         return "-"
     return PAYMENT_LABELS.get(str(value), str(value))
 
-
 def _group_seats_by_row(seats: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Koltuk listesini SıraNo bazında gruplayarak şablon ve JSON çıktısına hazırlar."""
+
     grouped: dict[str, list[dict[str, Any]]] = {}
     row_order: list[str] = []
     for seat in seats:
@@ -102,20 +93,12 @@ def _group_seats_by_row(seats: list[dict[str, Any]]) -> list[dict[str, Any]]:
         grouped[sira_key].append(seat)
     return [{"sira_no": sira, "koltuklar": grouped[sira]} for sira in row_order]
 
-
-# ============================================================================
-# 1. EKRAN: ETKİNLİK VİTRİNİ (GET /)
-# ============================================================================
 @app.route("/", methods=["GET"])
 def index():
     stats = db.get_dashboard_stats()
     events = db.get_events(only_active=False)
     return render_template("index.html", stats=stats, events=events)
 
-
-# ============================================================================
-# 2. EKRAN: CANLI BİLET SATIN AL (GET, POST /satin-al) & JSON API UÇLARI
-# ============================================================================
 @app.route("/satin-al", methods=["GET", "POST"])
 def buy_ticket_view():
     if request.method == "POST":
@@ -185,7 +168,7 @@ def buy_ticket_view():
     if requested_event_id in event_ids:
         selected_event_id = requested_event_id
     elif 1 in event_ids:
-        # Varsayılan olarak Etkinlik 1 (Mor ve Ötesi Senfonik Konser - KARMA) seçilir
+
         selected_event_id = 1
     else:
         selected_event_id = event_ids[0] if event_ids else 0
@@ -233,7 +216,6 @@ def buy_ticket_view():
         seat_rows=seat_rows,
     )
 
-
 @app.route("/api/etkinlik/<int:etkinlik_id>/bolumler", methods=["GET"])
 def api_event_sections(etkinlik_id: int):
     event = db.get_event_detail(etkinlik_id)
@@ -258,7 +240,6 @@ def api_event_sections(etkinlik_id: int):
             "bolumler": sections,
         }
     )
-
 
 @app.route(
     "/api/etkinlik/<int:etkinlik_id>/bolum/<int:bolum_id>/koltuklar",
@@ -286,10 +267,6 @@ def api_section_seats(etkinlik_id: int, bolum_id: int):
         }
     )
 
-
-# ============================================================================
-# 3. EKRAN: BİLETLERİM & İPTAL / İADE (GET /biletlerim, POST /iptal/<bilet_id>)
-# ============================================================================
 @app.route("/biletlerim", methods=["GET"])
 def my_tickets():
     customers = db.get_users(only_customers=True)
@@ -319,7 +296,6 @@ def my_tickets():
         aktif_tutar=aktif_tutar,
     )
 
-
 @app.route("/iptal/<int:bilet_id>", methods=["POST"])
 def cancel_ticket_view(bilet_id: int):
     return_kullanici_id = request.form.get("kullanici_id", type=int)
@@ -338,10 +314,6 @@ def cancel_ticket_view(bilet_id: int):
         return redirect(url_for("my_tickets", kullanici_id=return_kullanici_id))
     return redirect(url_for("my_tickets"))
 
-
-# ============================================================================
-# 4. EKRAN: ORGANİZATÖR CİRO & DOLULUK RAPORU (GET /rapor)
-# ============================================================================
 @app.route("/rapor", methods=["GET"])
 def report_view():
     rows = db.get_event_report()
@@ -369,7 +341,6 @@ def report_view():
         "satissiz_etkinlik": satissiz_etkinlik,
     }
     return render_template("report.html", rows=rows, totals=totals)
-
 
 if __name__ == "__main__":
     host = os.getenv("FLASK_HOST", "127.0.0.1")

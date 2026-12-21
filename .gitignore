@@ -1,11 +1,6 @@
-# Python Sanal Ortam ve Derlenmiş Dosyalar
 .venv/
 __pycache__/
 *.pyc
-
-# Yedek ve Geçici Dosyalar
 *.bak
 ~$*
-
-# Yerel Sunum ve Rapor Çalışma Dizini
-sunum_ve_rapor/
+sunum_ve_rapor/Hoca_Sorgu_ve_Sozlu_Savunma_Rehberi.md

@@ -1,24 +1,8 @@
 USE EtkinlikBiletDB;
-GO
-
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
 
-/* ============================================================================
-   ETKİNLİK VE BİLET SATIŞ / KONTENJAN YÖNETİM SİSTEMİ
-   03_logic.sql — Tetikleyiciler (Triggers) ve Saklı Yordamlar (Stored Procedures)
-   Not: dbo.Biletler tablosunda Filtered Unique Index (UX_Biletler_AktifKoltuk)
-   bulunduğu için tüm batch'lerde SET QUOTED_IDENTIFIER ON zorunludur.
-============================================================================ */
-
-/* ----------------------------------------------------------------------------
-   1. TRIGGER: dbo.trg_BiletEklendi_KontenjanDus
-   Amaç: dbo.Biletler tablosuna AKTIF durumda yeni bilet(ler) eklendiğinde,
-   ilgili BiletBolumleri.KalanKontenjan değerini küme tabanlı (multi-row safe)
-   olarak otomatik düşürür. Kontenjan 0'ın altına inerse tablo üzerindeki
-   CK_BiletBolumleri_KalanKontenjan kısıtı işlemi otomatik geri alır.
----------------------------------------------------------------------------- */
 CREATE OR ALTER TRIGGER dbo.trg_BiletEklendi_KontenjanDus
 ON dbo.Biletler
 AFTER INSERT
@@ -44,17 +28,6 @@ BEGIN
 END;
 GO
 
-SET ANSI_NULLS ON;
-SET QUOTED_IDENTIFIER ON;
-GO
-
-/* ----------------------------------------------------------------------------
-   2. TRIGGER: dbo.trg_BiletDurum_KontenjanGuncelle
-   Amaç: dbo.Biletler tablosunda Durum güncellendiğinde:
-     - AKTIF -> IPTAL geçişinde KalanKontenjan değerini +1 artırır (iade).
-     - IPTAL -> AKTIF geçişinde KalanKontenjan değerini -1 azaltır.
-   Toplu (multi-row) UPDATE işlemlerine karşı tamamen güvenlidir.
----------------------------------------------------------------------------- */
 CREATE OR ALTER TRIGGER dbo.trg_BiletDurum_KontenjanGuncelle
 ON dbo.Biletler
 AFTER UPDATE
@@ -93,21 +66,6 @@ BEGIN
 END;
 GO
 
-SET ANSI_NULLS ON;
-SET QUOTED_IDENTIFIER ON;
-GO
-
-/* ----------------------------------------------------------------------------
-   3. STORED PROCEDURE: dbo.sp_BiletSatinAl
-   Amaç: Tek bir atomik TRANSACTION içinde:
-     - Kullanıcı, etkinlik durumu, bölüm aidiyeti ve kalan kontenjan kontrolü,
-     - Hibrit satış kuralı kontrolü (KoltukluMu = 1 ise koltuk ve blok uyumu zorunlu;
-       KoltukluMu = 0 ise koltuk seçilemez),
-     - Aktif koltuk çakışma kontrolü,
-     - Bilet kaydı oluşturma (Trigger kontenjanı otomatik 1 düşürür),
-     - 1:1 Ödeme kaydı oluşturma
-   işlemlerini yürütür; herhangi bir hatada ROLLBACK yaparak veri bütünlüğünü korur.
----------------------------------------------------------------------------- */
 CREATE OR ALTER PROCEDURE dbo.sp_BiletSatinAl
     @EtkinlikID   INT,
     @BolumID      INT,
@@ -129,11 +87,9 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
 
-        -- 1) Kullanıcı doğrulaması
         IF NOT EXISTS (SELECT 1 FROM dbo.Kullanicilar WHERE KullaniciID = @KullaniciID)
             THROW 50001, N'Belirtilen kullanıcı bulunamadı!', 1;
 
-        -- 2) Etkinlik varlık ve aktiflik doğrulaması
         SELECT
             @MekanID       = e.MekanID,
             @EtkinlikDurum = e.Durum
@@ -143,11 +99,9 @@ BEGIN
         IF @MekanID IS NULL OR @EtkinlikDurum <> N'AKTIF'
             THROW 50002, N'Etkinlik bulunamadı veya satışa aktif değil!', 1;
 
-        -- 3) Ödeme yöntemi doğrulaması
         IF @OdemeYontemi IS NULL OR @OdemeYontemi NOT IN (N'KREDI_KARTI', N'BANKA_KARTI', N'HAVALE')
             THROW 50008, N'Geçersiz ödeme yöntemi! (KREDI_KARTI, BANKA_KARTI veya HAVALE olmalıdır)', 1;
 
-        -- 4) Bilet bölümü doğrulaması ve satır kilidi (eşzamanlı satış güvenliği için UPDLOCK)
         SELECT
             @KoltukluMu     = bb.KoltukluMu,
             @BirimFiyat     = bb.BirimFiyat,
@@ -160,11 +114,9 @@ BEGIN
         IF @KoltukluMu IS NULL
             THROW 50009, N'Seçilen bilet bölümü bulunamadı veya bu etkinliğe ait değil!', 1;
 
-        -- 5) Kontenjan kontrolü
         IF @KalanKontenjan <= 0
             THROW 50003, N'Seçilen bilet bölümünde kontenjan kalmamıştır!', 1;
 
-        -- 6) Hibrit satış (Numaralı Koltuk vs Kontenjanlı Ayakta) kuralları
         IF @KoltukluMu = 1 AND @KoltukID IS NULL
             THROW 50004, N'Numaralı bölüm için koltuk seçimi zorunludur!', 1;
 
@@ -173,7 +125,6 @@ BEGIN
 
         IF @KoltukluMu = 1
         BEGIN
-            -- Seçilen koltuk etkinliğin mekanına ve bölümün blok adına ait olmalıdır
             IF NOT EXISTS (
                 SELECT 1
                 FROM dbo.Koltuklar k
@@ -183,7 +134,6 @@ BEGIN
             )
                 THROW 50006, N'Seçilen koltuk bu mekan veya bilet bölümü ile uyumlu değildir!', 1;
 
-            -- Seçilen koltuk bu etkinlikte aktif olarak satılmamış olmalıdır
             IF EXISTS (
                 SELECT 1
                 FROM dbo.Biletler b WITH (UPDLOCK, HOLDLOCK)
@@ -194,7 +144,6 @@ BEGIN
                 THROW 50007, N'Seçilen koltuk bu etkinlik için zaten satılmıştır!', 1;
         END;
 
-        -- 7) Bilet kaydını oluştur (trg_BiletEklendi_KontenjanDus kontenjanı otomatik 1 düşürür)
         INSERT INTO dbo.Biletler (
             EtkinlikID,
             BolumID,
@@ -214,7 +163,6 @@ BEGIN
 
         SET @YeniBiletID = CAST(SCOPE_IDENTITY() AS INT);
 
-        -- 8) 1:1 Ödeme kaydını oluştur
         INSERT INTO dbo.Odemeler (
             BiletID,
             Tutar,
@@ -230,7 +178,6 @@ BEGIN
 
         COMMIT TRANSACTION;
 
-        -- Oluşturulan bilet bilgisini döndür
         SELECT
             BiletID,
             BiletKodu,
@@ -252,17 +199,6 @@ BEGIN
 END;
 GO
 
-SET ANSI_NULLS ON;
-SET QUOTED_IDENTIFIER ON;
-GO
-
-/* ----------------------------------------------------------------------------
-   4. STORED PROCEDURE: dbo.sp_BiletIptal
-   Amaç: Aktif bir bileti atomik TRANSACTION içinde iptal eder:
-     - Biletler.Durum = N'IPTAL' yapılır (Trigger kontenjanı +1 iade eder ve
-       UX_Biletler_AktifKoltuk filtresi sayesinde koltuk tekrar boşa çıkar),
-     - Odemeler.OdemeDurumu = N'IADE_EDILDI' olarak güncellenir.
----------------------------------------------------------------------------- */
 CREATE OR ALTER PROCEDURE dbo.sp_BiletIptal
     @BiletID INT
 AS
@@ -280,12 +216,10 @@ BEGIN
         )
             THROW 50010, N'İptal edilecek aktif bilet bulunamadı veya bilet zaten iptal edilmiş!', 1;
 
-        -- Bileti iptal et (trg_BiletDurum_KontenjanGuncelle kontenjanı +1 artırır)
         UPDATE dbo.Biletler
         SET Durum = N'IPTAL'
         WHERE BiletID = @BiletID;
 
-        -- İlişkili 1:1 ödemeyi iade edildi olarak işaretle
         UPDATE dbo.Odemeler
         SET OdemeDurumu = N'IADE_EDILDI'
         WHERE BiletID = @BiletID;
@@ -299,4 +233,3 @@ BEGIN
         THROW;
     END CATCH;
 END;
-GO

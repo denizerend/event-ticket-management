@@ -22,9 +22,9 @@
     <input type="hidden" name="koltuk_id" id="koltukIdInput" value="">
 
     <div class="buy-layout">
-        <!-- SOL SÜTUN: ADIM ADIM SEÇİM EKRANI -->
+
         <div>
-            <!-- ADIM 1: MÜŞTERİ VE ETKİNLİK SEÇİMİ -->
+
             <div class="panel">
                 <h2 class="panel-title">
                     <span><span class="step-num">1</span>Müşteri ve Etkinlik Seçimi</span>
@@ -66,7 +66,6 @@
                 </div>
             </div>
 
-            <!-- ADIM 2: BİLET BÖLÜMÜ SEÇİMİ -->
             <div class="panel">
                 <h2 class="panel-title">
                     <span><span class="step-num">2</span>Bilet Bölümü Seçimi (<code>dbo.BiletBolumleri</code>)</span>
@@ -105,7 +104,6 @@
                 </div>
             </div>
 
-            <!-- ADIM 3: HİBRİT KOLTUK HARİTASI VEYA KONTENJAN MİMARİ KUTUSU -->
             <div class="panel">
                 <h2 class="panel-title">
                     <span><span class="step-num">3</span>Koltuk / Kontenjan Doğrulaması</span>
@@ -118,7 +116,6 @@
                     </span>
                 </h2>
 
-                <!-- A) NUMARALI KOLTUK GÖRSEL SAHNE HARİTASI -->
                 <div id="seatedSectionWrapper" class="{% if not (selected_section and selected_section.KoltukluMu) %}hidden{% endif %}">
                     <div class="stage-arena">
                         <div class="stage-banner">SAHNE (STAGE)</div>
@@ -173,7 +170,6 @@
                     </div>
                 </div>
 
-                <!-- B) KONTENJANLI (AYAKTA) BÖLÜM MİMARİ BİLGİ ROZETİ -->
                 <div id="quotaSectionWrapper" class="{% if selected_section and selected_section.KoltukluMu %}hidden{% endif %}">
                     <div class="quota-arch-box">
                         <div class="quota-arch-title">
@@ -187,7 +183,6 @@
                 </div>
             </div>
 
-            <!-- ADIM 4: ÖDEME YÖNTEMİ -->
             <div class="panel">
                 <h2 class="panel-title">
                     <span><span class="step-num">4</span>Ödeme Yöntemi (<code>dbo.Odemeler</code> — 1:1 İlişki)</span>
@@ -218,7 +213,6 @@
             </div>
         </div>
 
-        <!-- SAĞ SÜTUN: CANLI SİPARİŞ ÖZETİ & ONAY -->
         <aside class="summary-sticky">
             <div class="panel">
                 <h2 class="panel-title">
@@ -274,7 +268,6 @@
     </div>
 </form>
 
-<!-- SUNUM DEMO: SQL İŞ KURALI & KISITLAMA TESTİ PANELİ -->
 <details class="demo-details">
     <summary class="demo-summary">
         <span>&#129514; Sunum Demo: SQL İş Kuralı &amp; Kısıtlama Testi (sp_BiletSatinAl Canlı Hata Yakalama)</span>
@@ -291,7 +284,7 @@
         </label>
 
         <div class="demo-grid">
-            <!-- Senaryo 1: THROW 50007 Dolu Koltuk Çakışması -->
+
             <form method="POST" action="{{ url_for('buy_ticket_view') }}" class="demo-card">
                 <div>
                     <div class="demo-code">THROW 50007 • UX_Biletler_AktifKoltuk</div>
@@ -310,7 +303,6 @@
                 </button>
             </form>
 
-            <!-- Senaryo 2: THROW 50004 Numaralı Bölümde Koltuksuz İstek -->
             <form method="POST" action="{{ url_for('buy_ticket_view') }}" class="demo-card">
                 <div>
                     <div class="demo-code">THROW 50004 • KoltukluMu = 1 Kuralı</div>
@@ -329,7 +321,6 @@
                 </button>
             </form>
 
-            <!-- Senaryo 3: THROW 50005 Kontenjanlı Bölümde Koltuk Gönderme -->
             <form method="POST" action="{{ url_for('buy_ticket_view') }}" class="demo-card">
                 <div>
                     <div class="demo-code">THROW 50005 • KoltukluMu = 0 Kuralı</div>
@@ -348,7 +339,6 @@
                 </button>
             </form>
 
-            <!-- Senaryo 4: THROW 50003 / Son Kontenjan Testi -->
             <div class="demo-card">
                 <div>
                     <div class="demo-code">THROW 50003 • CK_BiletBolumleri_KalanKontenjan</div>
@@ -614,7 +604,6 @@
 
     kullaniciSelect.addEventListener("change", updateSummary);
 
-    // İlk sayfa yüklenişinde özeti senkronize et
     updateSummary();
 })();
 </script>

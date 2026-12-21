@@ -1,8 +1,3 @@
-/* ============================================================================
-   ETKİNLİK & BİLET SATIŞ / KONTENJAN YÖNETİM SİSTEMİ
-   Self-Contained Modern Dark Mode UI (Offline Sunum Uyumlu)
-============================================================================ */
-
 :root {
     --bg-base: #0b0f19;
     --bg-surface: #111827;
@@ -85,9 +80,6 @@ a {
     padding: 0 1.5rem;
 }
 
-/* ============================================================================
-   ÜST GEZİNTİ ÇUBUĞU (NAVBAR)
-============================================================================ */
 .navbar {
     position: sticky;
     top: 0;
@@ -199,9 +191,6 @@ a {
     box-shadow: 0 0 8px var(--brand-emerald);
 }
 
-/* ============================================================================
-   ANA İÇERİK & BAŞLIKLAR
-============================================================================ */
 .main-content {
     flex: 1;
     padding: 2rem 0 3.5rem;
@@ -244,9 +233,6 @@ a {
     max-width: 740px;
 }
 
-/* ============================================================================
-   FLASH BİLDİRİM KUTULARI (SQL TRANSACTION & HATA UYARILARI)
-============================================================================ */
 .flash-stack {
     display: flex;
     flex-direction: column;
@@ -305,9 +291,6 @@ a {
     opacity: 1;
 }
 
-/* ============================================================================
-   KPI ÖZET KARTLARI
-============================================================================ */
 .kpi-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -364,9 +347,6 @@ a {
     color: var(--text-dim);
 }
 
-/* ============================================================================
-   ROZETLER (BADGES) & DURUM ETİKETLERİ
-============================================================================ */
 .badge {
     display: inline-flex;
     align-items: center;
@@ -386,7 +366,6 @@ a {
     color: var(--text-secondary);
 }
 
-/* SatisTipi Rozetleri */
 .badge-karma {
     background: rgba(168, 85, 247, 0.16);
     border-color: rgba(168, 85, 247, 0.42);
@@ -405,7 +384,6 @@ a {
     color: #fde68a;
 }
 
-/* Durum & Ödeme Rozetleri */
 .badge-aktif,
 .badge-tamamlandi {
     background: rgba(16, 185, 129, 0.15);
@@ -426,9 +404,6 @@ a {
     color: #cbd5e1;
 }
 
-/* ============================================================================
-   BUTONLAR
-============================================================================ */
 .btn {
     display: inline-flex;
     align-items: center;
@@ -499,9 +474,6 @@ a {
     width: 100%;
 }
 
-/* ============================================================================
-   1. EKRAN: ETKİNLİK KARTLARI & İLERLEME ÇUBUKLARI
-============================================================================ */
 .events-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
@@ -634,9 +606,6 @@ a {
     font-variant-numeric: tabular-nums;
 }
 
-/* ============================================================================
-   2. EKRAN: CANLI BİLET SATIN ALMA & GÖRSEL KOLTUK SEÇİCİ
-============================================================================ */
 .buy-layout {
     display: grid;
     grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr);
@@ -718,7 +687,6 @@ a {
     box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
 }
 
-/* Bölüm Kartları (BiletBolumleri) */
 .sections-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
@@ -783,7 +751,6 @@ a {
     justify-content: space-between;
 }
 
-/* SAHNE (STAGE) ve GÖRSEL KOLTUK HARİTASI */
 .stage-arena {
     background: #0d1322;
     border: 1px solid var(--border-subtle);
@@ -924,7 +891,6 @@ a {
     opacity: 0.82;
 }
 
-/* Kontenjanlı (Koltuksuz) Mimari Bilgi Kutusu */
 .quota-arch-box {
     background: linear-gradient(90deg, rgba(245, 158, 11, 0.13), rgba(17, 24, 39, 0.9));
     border: 1px solid rgba(245, 158, 11, 0.42);
@@ -950,7 +916,6 @@ a {
     opacity: 0.92;
 }
 
-/* Ödeme Yöntemi Seçici Kartlar */
 .payment-options {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -991,7 +956,6 @@ a {
     color: #ffffff;
 }
 
-/* Sağ Sipariş Özeti Kutusu */
 .summary-sticky {
     position: sticky;
     top: 90px;
@@ -1053,7 +1017,6 @@ a {
     line-height: 1.5;
 }
 
-/* Sunum Demo: SQL İş Kuralı & Kısıtlama Testi Paneli */
 .demo-details {
     margin-top: 1.25rem;
     background: linear-gradient(180deg, rgba(239, 68, 68, 0.08), var(--bg-surface));
@@ -1122,9 +1085,6 @@ a {
     margin: 0;
 }
 
-/* ============================================================================
-   3. & 4. EKRAN: FİLTRE ÇUBUĞU VE VERİ TABLOLARI
-============================================================================ */
 .filter-bar {
     display: flex;
     align-items: center;
@@ -1293,9 +1253,6 @@ a {
     flex-wrap: wrap;
 }
 
-/* ============================================================================
-   ALT BİLGİ (FOOTER) & DUYARLI (RESPONSIVE) KURALLAR
-============================================================================ */
 .footer {
     border-top: 1px solid var(--border-subtle);
     background: rgba(11, 15, 25, 0.9);

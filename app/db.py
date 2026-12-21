@@ -1,5 +1,3 @@
-"""MS SQL Server (pyodbc) veri erişim katmanı — EtkinlikBiletDB."""
-
 from __future__ import annotations
 
 import os
@@ -38,13 +36,11 @@ CONSTRAINT_MESSAGES: dict[str, str] = {
     "UQ_Mekanlar_Koltuklar": "Bu mekanda aynı blok, sıra ve koltuk numarası zaten kayıtlıdır!",
 }
 
-
 class DatabaseRuleError(Exception):
-    """SQL Server iş kuralı (THROW / CHECK / UNIQUE) ihlallerini temsil eden kullanıcı dostu hata."""
-
+    pass
 
 def resolve_odbc_driver() -> str:
-    """Kurulu SQL Server ODBC sürücüsünü tespit eder (ODBC Driver 17 önceliklidir)."""
+
     env_driver = os.getenv("DB_DRIVER")
     if env_driver:
         return env_driver.strip("{}")
@@ -60,9 +56,8 @@ def resolve_odbc_driver() -> str:
 
     return "ODBC Driver 17 for SQL Server"
 
-
 def get_connection_string() -> str:
-    """Çevre değişkenleri veya varsayılan ayarlarla pyodbc bağlantı dizgesini oluşturur."""
+
     server = os.getenv("DB_SERVER", DEFAULT_SERVER)
     database = os.getenv("DB_NAME", DEFAULT_DATABASE)
     driver = resolve_odbc_driver()
@@ -77,24 +72,21 @@ def get_connection_string() -> str:
         parts.append("TrustServerCertificate=yes")
     return ";".join(parts) + ";"
 
-
 def get_connection() -> pyodbc.Connection:
-    """EtkinlikBiletDB veritabanına yeni bir pyodbc bağlantısı açar (autocommit=False)."""
-    return pyodbc.connect(get_connection_string(), autocommit=False)
 
+    return pyodbc.connect(get_connection_string(), autocommit=False)
 
 @contextmanager
 def db_session() -> Iterator[pyodbc.Connection]:
-    """Bağlantıyı güvenli şekilde yöneten ve çıkışta kapatan context manager."""
+
     conn = get_connection()
     try:
         yield conn
     finally:
         conn.close()
 
-
 def parse_sql_error(exc: Exception) -> str:
-    """pyodbc.Error içinden sürücü öneklerini temizleyerek Türkçe iş kuralı mesajını döndürür."""
+
     raw_parts: list[str] = []
     if getattr(exc, "args", None):
         raw_parts.extend(str(arg) for arg in exc.args if arg is not None)
@@ -104,13 +96,10 @@ def parse_sql_error(exc: Exception) -> str:
         if constraint_name.lower() in raw_text.lower():
             return friendly_msg
 
-    # pyodbc hata metni genellikle arg[1] içindedir:
-    # "[42000] [Microsoft][ODBC Driver 17 for SQL Server][SQL Server]Mesaj! (50007) (SQLExecDirectW)"
     candidate = str(exc.args[1]) if getattr(exc, "args", None) and len(exc.args) > 1 else raw_text
 
-    # Baştaki [SQLSTATE] ve [Microsoft][ODBC ...][SQL Server] etiketlerini temizle
     cleaned = re.sub(r"^\s*(?:\[[^\]]*\]\s*)+", "", candidate)
-    # Sondaki "(50007) (SQLExecDirectW)" veya "(SQLFetch)" eklerini temizle
+
     cleaned = re.sub(r"\s*(?:\(\d+\)\s*)?\(SQL[A-Za-z0-9_]+\)\s*$", "", cleaned)
     cleaned = cleaned.strip()
 
@@ -119,31 +108,27 @@ def parse_sql_error(exc: Exception) -> str:
 
     return cleaned or "Veritabanı işlemi sırasında beklenmeyen bir hata oluştu."
 
-
 def _normalize_value(value: Any) -> Any:
-    """SQL veri tiplerini (Decimal, UUID, datetime) Jinja2 şablonlarına uygun Python tiplerine dönüştürür."""
+
     if isinstance(value, Decimal):
         return float(value)
     if isinstance(value, uuid.UUID):
         return str(value)
     return value
 
-
 def _row_to_dict(columns: list[str], row: pyodbc.Row) -> dict[str, Any]:
-    """Tek bir pyodbc.Row kaydını sözlüğe dönüştürür."""
+
     return {col: _normalize_value(val) for col, val in zip(columns, row)}
 
-
 def _fetchall_dicts(cursor: pyodbc.Cursor) -> list[dict[str, Any]]:
-    """Geçerli sonuç kümesindeki tüm satırları list[dict] olarak döndürür."""
+
     if cursor.description is None:
         return []
     columns = [col[0] for col in cursor.description]
     return [_row_to_dict(columns, row) for row in cursor.fetchall()]
 
-
 def _fetchone_dict(cursor: pyodbc.Cursor) -> dict[str, Any] | None:
-    """Geçerli sonuç kümesindeki ilk satırı dict (yoksa None) olarak döndürür."""
+
     if cursor.description is None:
         return None
     columns = [col[0] for col in cursor.description]
@@ -152,14 +137,8 @@ def _fetchone_dict(cursor: pyodbc.Cursor) -> dict[str, Any] | None:
         return None
     return _row_to_dict(columns, row)
 
-
-# ============================================================================
-# VERİ ERİŞİM FONKSİYONLARI
-# ============================================================================
-
-
 def get_dashboard_stats() -> dict[str, Any]:
-    """Ana sayfa özet KPI istatistiklerini döndürür."""
+
     sql = """
         SELECT
             ISNULL(SUM(CASE WHEN Durum = N'AKTIF' THEN 1 ELSE 0 END), 0) AS aktif_etkinlik,
@@ -182,9 +161,8 @@ def get_dashboard_stats() -> dict[str, Any]:
         "ortalama_doluluk": 0.0,
     }
 
-
 def get_events(only_active: bool = False) -> list[dict[str, Any]]:
-    """Etkinlik listesini bölüm bazlı min/max bilet fiyatlarıyla birlikte başlangıç tarihine göre döndürür."""
+
     sql = """
         WITH FiyatOzet AS (
             SELECT
@@ -223,9 +201,8 @@ def get_events(only_active: bool = False) -> list[dict[str, Any]]:
         cursor.execute(sql, (active_flag,))
         return _fetchall_dicts(cursor)
 
-
 def get_event_detail(etkinlik_id: int) -> dict[str, Any] | None:
-    """Tek bir etkinliğin rapor, tarih ve mekan detaylarını döndürür (bulunamazsa None)."""
+
     sql = """
         WITH FiyatOzet AS (
             SELECT
@@ -269,9 +246,8 @@ def get_event_detail(etkinlik_id: int) -> dict[str, Any] | None:
         cursor.execute(sql, (etkinlik_id, etkinlik_id))
         return _fetchone_dict(cursor)
 
-
 def get_event_sections(etkinlik_id: int) -> list[dict[str, Any]]:
-    """Belirtilen etkinliğe ait bilet bölümlerini (numaralı ve kontenjanlı) döndürür."""
+
     sql = """
         SELECT
             bb.BolumID,
@@ -290,9 +266,8 @@ def get_event_sections(etkinlik_id: int) -> list[dict[str, Any]]:
         cursor.execute(sql, (etkinlik_id,))
         return _fetchall_dicts(cursor)
 
-
 def get_section_seat_map(etkinlik_id: int, bolum_id: int) -> list[dict[str, Any]]:
-    """Numaralı bir bölümdeki tüm fiziksel koltukları dolu/boş (BosMu) durumuyla birlikte döndürür."""
+
     sql = """
         SELECT
             k.KoltukID,
@@ -320,9 +295,8 @@ def get_section_seat_map(etkinlik_id: int, bolum_id: int) -> list[dict[str, Any]
         cursor.execute(sql, (bolum_id, etkinlik_id, etkinlik_id))
         return _fetchall_dicts(cursor)
 
-
 def get_empty_seats(etkinlik_id: int, bolum_id: int) -> list[dict[str, Any]]:
-    """Numaralı bir bölümdeki yalnızca boş koltukları (LEFT JOIN + IS NULL tekniğiyle) döndürür."""
+
     sql = """
         SELECT
             k.KoltukID,
@@ -351,9 +325,8 @@ def get_empty_seats(etkinlik_id: int, bolum_id: int) -> list[dict[str, Any]]:
         cursor.execute(sql, (bolum_id, etkinlik_id, etkinlik_id))
         return _fetchall_dicts(cursor)
 
-
 def get_users(only_customers: bool = False) -> list[dict[str, Any]]:
-    """Kullanıcıları rolleriyle birlikte listeler (only_customers=True ise yalnızca MUSTERI rolü)."""
+
     sql = """
         SELECT
             u.KullaniciID,
@@ -372,7 +345,6 @@ def get_users(only_customers: bool = False) -> list[dict[str, Any]]:
         cursor.execute(sql, (customer_flag,))
         return _fetchall_dicts(cursor)
 
-
 def buy_ticket(
     etkinlik_id: int,
     bolum_id: int,
@@ -380,7 +352,7 @@ def buy_ticket(
     koltuk_id: int | None,
     odeme_yontemi: str = "KREDI_KARTI",
 ) -> dict[str, Any]:
-    """dbo.sp_BiletSatinAl saklı yordamını çalıştırarak atomik bilet satışı ve ödeme kaydı oluşturur."""
+
     sql = (
         "SET NOCOUNT ON; "
         "EXEC dbo.sp_BiletSatinAl "
@@ -406,9 +378,8 @@ def buy_ticket(
         raise DatabaseRuleError("Bilet oluşturuldu ancak bilet bilgisi okunamadı.")
     return created_ticket
 
-
 def cancel_ticket(bilet_id: int) -> None:
-    """dbo.sp_BiletIptal saklı yordamını çalıştırarak bileti iptal eder, ödemeyi ve kontenjanı iade eder."""
+
     sql = "SET NOCOUNT ON; EXEC dbo.sp_BiletIptal @BiletID=?;"
     with db_session() as conn:
         try:
@@ -419,9 +390,8 @@ def cancel_ticket(bilet_id: int) -> None:
             conn.rollback()
             raise DatabaseRuleError(parse_sql_error(exc)) from exc
 
-
 def get_tickets(kullanici_id: int | None = None) -> list[dict[str, Any]]:
-    """Satılan ve iptal edilen biletleri etkinlik, mekan, bölüm, koltuk ve ödeme bilgileriyle listeler."""
+
     base_sql = """
         SELECT
             b.BiletID,
@@ -460,9 +430,8 @@ def get_tickets(kullanici_id: int | None = None) -> list[dict[str, Any]]:
             cursor.execute(base_sql + " ORDER BY b.BiletID DESC;")
         return _fetchall_dicts(cursor)
 
-
 def get_event_report() -> list[dict[str, Any]]:
-    """dbo.vw_EtkinlikRaporu görünümünden ciroya göre sıralı etkinlik satış ve doluluk raporunu döndürür."""
+
     sql = "SELECT * FROM dbo.vw_EtkinlikRaporu ORDER BY ToplamCiro DESC, EtkinlikID ASC;"
     with db_session() as conn:
         cursor = conn.cursor()
