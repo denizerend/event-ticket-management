@@ -111,3 +111,19 @@ CREATE TABLE Odemeler(
 	CONSTRAINT CK_Odemeler_Yontem CHECK (OdemeYontemi IN (N'KREDI_KARTI', N'BANKA_KARTI', N'HAVALE')),
 	CONSTRAINT CK_Odemeler_Durum CHECK (OdemeDurumu IN (N'TAMAMLANDI', N'IADE_EDILDI', N'BEKLEMEDE'))
 );
+
+CREATE TABLE EtkinlikYorumlari(
+	YorumID INT IDENTITY(1,1) PRIMARY KEY,
+	EtkinlikID INT NOT NULL,
+	KullaniciID INT NOT NULL,
+	Puan TINYINT NOT NULL,
+	YorumMetni NVARCHAR(500) NOT NULL,
+	OlusturmaTarihi DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
+	CONSTRAINT FK_EtkinlikYorumlari_Etkinlikler FOREIGN KEY (EtkinlikID) REFERENCES Etkinlikler(EtkinlikID),
+	CONSTRAINT FK_EtkinlikYorumlari_Kullanicilar FOREIGN KEY (KullaniciID) REFERENCES Kullanicilar(KullaniciID),
+	CONSTRAINT CK_EtkinlikYorumlari_Puan CHECK (Puan BETWEEN 1 AND 5),
+	CONSTRAINT UQ_EtkinlikYorumlari_EtkinlikKullanici UNIQUE (EtkinlikID, KullaniciID)
+);
+
+CREATE INDEX IX_EtkinlikYorumlari_Etkinlik
+ON EtkinlikYorumlari (EtkinlikID);

@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}Kampanyalar &amp; İndirim Kodları — EtkinlikBilet{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="page-eyebrow" style="color: var(--brand-lime-bright);">FIRSATLAR &amp; İNDİRİM KODLARI</div>
+        <h1 class="page-title">Kampanyalar</h1>
+        <p class="page-subtitle">
+            Bilet alırken kullanabileceğiniz aktif indirim kodlarını kopyalayın veya tek tıkla doğrudan bilet ekranında uygulayın.
+        </p>
+    </div>
+    <div>
+        <a href="{{ url_for('buy_ticket_view') }}" class="btn btn-primary">
+            Hemen Bilet Al &rarr;
+        </a>
+    </div>
+</section>
+
+<section class="campaigns-grid" aria-label="Kampanya Listesi">
+    {% for c in campaigns %}
+        {% set is_active = (c.KampanyaDurum == 'AKTIF') %}
+        <article class="campaign-card {% if not is_active %}campaign-card-muted{% endif %}">
+            <div class="campaign-card-head">
+                <span class="campaign-discount-badge">%{{ c.IndirimYuzde }} İNDİRİM</span>
+                {% if c.KampanyaDurum == 'AKTIF' %}
+                    <span class="badge badge-aktif">AKTİF</span>
+                {% elif c.KampanyaDurum == 'LIMIT_DOLDU' %}
+                    <span class="badge badge-soldout">LİMİT DOLDU</span>
+                {% elif c.KampanyaDurum == 'SURESI_DOLDU' %}
+                    <span class="badge badge-neutral">SÜRESİ DOLDU</span>
+                {% elif c.KampanyaDurum == 'YAKLASAN' %}
+                    <span class="badge badge-numarali">YAKINDA</span>
+                {% else %}
+                    <span class="badge badge-iptal">PASİF</span>
+                {% endif %}
+            </div>
+
+            <h2 class="campaign-title">{{ c.Baslik }}</h2>
+            {% if c.Aciklama %}
+                <p class="campaign-desc">{{ c.Aciklama }}</p>
+            {% endif %}
+
+            <div class="campaign-meta">
+                <div>
+                    <span class="price-label">Geçerli Kapsam</span>
+                    <strong>{{ c.EtkinlikAd if c.EtkinlikAd else 'Tüm Etkinlikler' }}</strong>
+                </div>
+                <div>
+                    <span class="price-label">Kalan Kullanım</span>
+                    <strong class="tabular">{{ c.KalanKullanim }} / {{ c.KullanimLimiti }}</strong>
+                </div>
+                <div style="grid-column: 1 / -1;">
+                    <span class="price-label">Geçerlilik Tarihi</span>
+                    <strong style="font-size: 0.82rem;">{{ c.BaslangicTarihi | tr_datetime_short }} – {{ c.BitisTarihi | tr_datetime_short }}</strong>
+                </div>
+            </div>
+
+            <div class="campaign-code-box">
+                <span class="mono campaign-code-text">{{ c.KampanyaKodu }}</span>
+                <button type="button"
+                        class="btn btn-ghost btn-sm"
+                        onclick="copyCampaignCode('{{ c.KampanyaKodu }}', this)">
+                    Kopyala
+                </button>
+            </div>
+
+            <div class="campaign-card-footer">
+                {% if is_active %}
+                    <a href="{{ url_for('buy_ticket_view', etkinlik_id=c.EtkinlikID, kod=c.KampanyaKodu) if c.EtkinlikID else url_for('buy_ticket_view', kod=c.KampanyaKodu) }}"
+                       class="btn btn-primary btn-sm" style="flex: 1;">
+                        Kodu Uygula &amp; Bilet Al &rarr;
+                    </a>
+                {% else %}
+                    <span class="btn btn-disabled btn-sm" style="flex: 1;">Kullanıma Kapalı</span>
+                {% endif %}
+
+                {% if can_manage %}
+                    <form method="POST" action="{{ url_for('toggle_campaign_action', kampanya_id=c.KampanyaID) }}">
+                        <button type="submit" class="btn btn-ghost btn-sm">
+                            {% if c.AktifMi %}Pasife Al{% else %}Aktifleştir{% endif %}
+                        </button>
+                    </form>
+                {% endif %}
+            </div>
+        </article>
+    {% endfor %}
+</section>
+
+{% if can_manage %}
+<section class="panel" style="margin-top: 2rem;">
+    <h2 class="panel-title">
+        <span>+ Yeni Kampanya / İndirim Kodu Oluştur</span>
+        <span class="badge badge-karma">Organizatör / Yönetici</span>
+    </h2>
+
+    <form method="POST" action="{{ url_for('create_campaign_action') }}">
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label class="form-label">Kampanya Kodu</label>
+                <input type="text" name="kampanya_kodu" class="form-input mono" maxlength="30" placeholder="Örn: BAHAR20" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Kampanya Başlığı</label>
+                <input type="text" name="baslik" class="form-input" maxlength="100" placeholder="Örn: Bahar Konserleri %20 İndirim" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">İndirim Oranı (%1 – %90)</label>
+                <input type="number" name="indirim_yuzde" class="form-input tabular" min="1" max="90" value="15" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Kullanım Limiti (Adet)</label>
+                <input type="number" name="kullanim_limiti" class="form-input tabular" min="1" value="50" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Geçerli Etkinlik (İsteğe Bağlı)</label>
+                <select name="etkinlik_id" class="form-select">
+                    <option value="">Tüm Etkinliklerde Geçerli</option>
+                    {% for ev in events %}
+                        <option value="{{ ev.EtkinlikID }}">{{ ev.EtkinlikAd }} ({{ ev.Sehir }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Açıklama</label>
+                <input type="text" name="aciklama" class="form-input" maxlength="300" placeholder="Kısa kampanya açıklaması...">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Başlangıç Tarihi</label>
+                <input type="datetime-local" name="baslangic_tarihi" class="form-input" value="2026-12-22T00:00" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Bitiş Tarihi</label>
+                <input type="datetime-local" name="bitis_tarihi" class="form-input" value="2027-02-01T23:59" required>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="margin-top: 1.15rem;">
+            Kampanyayı Yayınla &rarr;
+        </button>
+    </form>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+window.copyCampaignCode = function (code, btn) {
+    navigator.clipboard.writeText(code).then(function () {
+        const prev = btn.textContent;
+        btn.textContent = "Kopyalandı ✓";
+        setTimeout(function () { btn.textContent = prev; }, 1600);
+    });
+};
+</script>
+{% endblock %}

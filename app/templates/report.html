@@ -4,15 +4,18 @@
 {% block content %}
 <section class="page-header">
     <div>
-        <div class="page-eyebrow">EKRAN 4 • ANALİTİK GÖRÜNÜM (dbo.vw_EtkinlikRaporu)</div>
+        <div class="page-eyebrow">ANALİTİK RAPOR &amp; GÖRSEL GRAFİKLER</div>
         <h1 class="page-title">Organizatör Ciro &amp; Doluluk Raporu</h1>
         <p class="page-subtitle">
-            <code>BolumOzet</code> ve <code>BiletOzet</code> CTE'leri ile kartezyen çarpım (fan-out) hatasını önleyen ve <code>LEFT JOIN</code> sayesinde henüz hiç bilet satılmamış etkinlikleri de sıfır değerleriyle koruyan SQL görünümü.
+            Tüm etkinliklerin canlı kontenjan, bilet satışı, doluluk oranı, kategori dağılımı ve net ciro özetini tek ekranda inceleyin.
         </p>
     </div>
-    <div>
+    <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+        <a href="{{ url_for('report_csv_download') }}" class="btn btn-emerald">
+            &#128229; Excel / CSV İndir (.csv)
+        </a>
         <a href="{{ url_for('index') }}" class="btn btn-ghost">
-            &larr; Etkinlik Vitrinine Dön
+            &larr; Vitrine Dön
         </a>
     </div>
 </section>
@@ -21,7 +24,7 @@
     <div class="kpi-card accent-indigo">
         <div class="kpi-label">Raporlanan Etkinlik</div>
         <div class="kpi-value">{{ totals.etkinlik_sayisi }}</div>
-        <div class="kpi-meta">{{ totals.satissiz_etkinlik }} etkinlikte henüz satış yok (LEFT JOIN)</div>
+        <div class="kpi-meta">{{ totals.satissiz_etkinlik }} etkinlikte henüz satış yok</div>
     </div>
 
     <div class="kpi-card accent-emerald">
@@ -43,13 +46,93 @@
     </div>
 </section>
 
-<div class="sql-callout">
-    <div>
-        <strong>SQL Sorgu Kaynağı:</strong>
-        <code class="mono" style="color: #7dd3fc;">SELECT * FROM dbo.vw_EtkinlikRaporu ORDER BY ToplamCiro DESC, EtkinlikID ASC;</code>
+{% if rows %}
+<section class="charts-grid" aria-label="Görsel Analitik Grafikleri">
+    <div class="panel">
+        <h2 class="panel-title">
+            <span>Etkinlik Bazlı Net Ciro Karşılaştırması</span>
+            <span class="badge badge-numarali">Top Ciro Sıralı</span>
+        </h2>
+
+        <div class="chart-bars">
+            {% set max_ciro = totals.max_ciro if totals.max_ciro > 0 else 1 %}
+            {% for r in rows %}
+                {% set ciro = r.ToplamCiro or 0 %}
+                {% set pct = (ciro * 100.0 / max_ciro) if max_ciro > 0 else 0 %}
+                <div class="chart-bar-item">
+                    <div class="chart-bar-meta">
+                        <span class="chart-bar-name">
+                            {{ r.EtkinlikAd }}
+                            <span style="color: var(--text-dim); font-weight: 500;">({{ r.Sehir }})</span>
+                        </span>
+                        <span class="chart-bar-val tabular">{{ ciro | tr_money }} ₺</span>
+                    </div>
+                    <div class="chart-track">
+                        <div class="chart-fill {% if ciro == 0 %}zero{% endif %}"
+                             style="width: {{ [pct, 100]|min }}%;"></div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
     </div>
-    <span class="badge badge-numarali">CTE + LEFT JOIN + ISNULL Doğrulandı</span>
-</div>
+
+    <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+        <div class="panel">
+            <h2 class="panel-title">
+                <span>Kategori Bazlı Ciro Dağılımı</span>
+                <span class="badge badge-karma">Kategori Payı</span>
+            </h2>
+            <div class="chart-bars">
+                {% set total_rev = totals.toplam_ciro if totals.toplam_ciro > 0 else 1 %}
+                {% for k in analytics.kategori_dagilimi %}
+                    {% set k_ciro = k.ToplamCiro or 0 %}
+                    {% set k_share = (k_ciro * 100.0 / total_rev) if totals.toplam_ciro > 0 else 0 %}
+                    <div class="chart-bar-item">
+                        <div class="chart-bar-meta">
+                            <span class="chart-bar-name">
+                                {{ k.KategoriAd }}
+                                <span class="mono" style="font-size: 0.72rem; color: var(--text-dim);">
+                                    ({{ k.SatilanBilet }} bilet)
+                                </span>
+                            </span>
+                            <span class="chart-bar-val tabular">
+                                {{ k_ciro | tr_money }} ₺
+                                <span style="color: var(--brand-cyan); font-size: 0.75rem;">(%{{ "%.1f"|format(k_share) }})</span>
+                            </span>
+                        </div>
+                        <div class="chart-track">
+                            <div class="chart-fill violet {% if k_ciro == 0 %}zero{% endif %}"
+                                 style="width: {{ [k_share, 100]|min }}%;"></div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2 class="panel-title">
+                <span>Ödeme Yöntemi Analizi</span>
+                <span class="badge badge-aktif">Ödeme Özeti</span>
+            </h2>
+            <div class="payment-stats-grid">
+                {% for p in analytics.odeme_dagilimi %}
+                    <div class="payment-stat-card">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <strong>{{ p.OdemeYontemi | payment_label }}</strong>
+                            <span class="mono" style="font-size: 0.72rem; color: var(--text-dim);">{{ p.OdemeYontemi }}</span>
+                        </div>
+                        <div class="payment-stat-amount tabular">{{ p.NetTutar | tr_money }} ₺</div>
+                        <div class="tabular" style="font-size: 0.76rem; color: var(--text-muted); display: flex; justify-content: space-between;">
+                            <span>Aktif: <strong style="color: #6ee7b7;">{{ p.AktifAdet }}</strong></span>
+                            <span>İade: <strong style="color: #fca5a5;">{{ p.IadeAdet }}</strong></span>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</section>
+{% endif %}
 
 <section class="table-card">
     {% if rows %}
@@ -83,9 +166,14 @@
                             </div>
                             <div style="display: flex; align-items: center; gap: 0.4rem; margin-top: 0.25rem; flex-wrap: wrap;">
                                 <span class="badge badge-category">{{ r.KategoriAd }}</span>
+                                {% if r.Durum == 'BITTI' %}
+                                    <span class="badge badge-neutral">BİTTİ</span>
+                                {% elif r.Durum == 'IPTAL' %}
+                                    <span class="badge badge-iptal">İPTAL</span>
+                                {% endif %}
                                 {% if zero_sale %}
-                                    <span class="badge badge-numarali" title="LEFT JOIN sayesinde 0 satışlı etkinlik raporda korunur">
-                                        0 Satış &bull; LEFT JOIN
+                                    <span class="badge badge-numarali">
+                                        Henüz Satış Yok
                                     </span>
                                 {% endif %}
                             </div>

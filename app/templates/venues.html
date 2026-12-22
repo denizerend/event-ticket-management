@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Mekanlar &amp; Salonlar — EtkinlikBilet{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="page-eyebrow" style="color: var(--brand-lime-bright);">AYRICALIKLI MEKANLAR &amp; SALONLAR</div>
+        <h1 class="page-title">Mekanlar &amp; Salon Rehberi</h1>
+        <p class="page-subtitle">
+            Sistemde kayıtlı tüm konser salonları, açıkhava sahneleri ve antik tiyatroları kapasiteleri, fiziksel koltuk blokları ve yaklaşan etkinlikleriyle keşfedin.
+        </p>
+    </div>
+    <div>
+        <a href="{{ url_for('manage_events_view') }}" class="btn btn-primary">
+            + Mekana Etkinlik Ekle
+        </a>
+    </div>
+</section>
+
+<section class="filter-bar" aria-label="Şehir Filtresi">
+    <div class="filter-pills" id="venueCityPills">
+        <button type="button" class="filter-pill active" data-city="">Tüm Şehirler ({{ venues|length }})</button>
+        {% for city in cities %}
+            <button type="button" class="filter-pill" data-city="{{ city }}">{{ city }}</button>
+        {% endfor %}
+    </div>
+    <span class="mono" style="font-size: 0.78rem; color: var(--text-muted);" id="venueVisibleCount">
+        {{ venues|length }} mekan listeleniyor
+    </span>
+</section>
+
+<section class="venues-grid" id="venuesGrid">
+    {% for v in venues %}
+        {% set v_events = events_by_venue.get(v.MekanAdi, []) %}
+        {% set first_ev = v_events[0] if v_events else None %}
+        <article class="venue-card" data-city="{{ v.Sehir }}">
+            {% if first_ev %}
+                <div class="venue-card-cover"
+                     style="background-image: url('{{ url_for('static', filename=event_bg_image(first_ev)) }}');">
+                    <span class="badge badge-aktif">{{ v.Sehir }}</span>
+                    <span class="hero-format-chip">KAPASİTE: {{ v.Kapasite }} KİŞİ</span>
+                </div>
+            {% endif %}
+
+            <div class="venue-card-body">
+                <h2 class="venue-card-title">{{ v.MekanAdi }}</h2>
+                <p class="venue-card-addr">&#128205; {{ v.Adres }}</p>
+
+                <div class="venue-blocks-wrap">
+                    <div class="price-label" style="margin-bottom: 0.4rem;">Oturma Blokları</div>
+                    {% if v.Bloklar %}
+                        <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+                            {% for blk in v.Bloklar %}
+                                <span class="seat-chip">&#128186; {{ blk.BlokAd }} ({{ blk.KoltukSayisi }} koltuk)</span>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <span class="seat-chip quota">&#9889; Açıkhava / Genel Giriş Kontenjan Mekanı</span>
+                    {% endif %}
+                </div>
+
+                <div class="venue-events-list">
+                    <div class="price-label" style="margin-bottom: 0.45rem;">Bu Mekandaki Etkinlikler ({{ v_events|length }})</div>
+                    {% if v_events %}
+                        {% for ev in v_events %}
+                            <div class="venue-event-row">
+                                <div style="min-width: 0;">
+                                    <a href="{{ url_for('event_detail_view', etkinlik_id=ev.EtkinlikID) }}"
+                                       style="font-weight: 700; color: #ffffff; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                        {{ ev.EtkinlikAd }}
+                                    </a>
+                                    <span style="font-size: 0.74rem; color: var(--text-muted);">
+                                        {{ ev.BaslangicTarihi | tr_date }} &bull; {{ ev.SatisTipi }}
+                                    </span>
+                                </div>
+                                <div style="display: flex; gap: 0.35rem; flex-shrink: 0;">
+                                    <a href="{{ url_for('event_detail_view', etkinlik_id=ev.EtkinlikID) }}" class="btn btn-ghost btn-sm">İncele</a>
+                                    {% if ev.Durum == 'AKTIF' and (ev.KalanKontenjan or 0) > 0 %}
+                                        <a href="{{ url_for('buy_ticket_view', etkinlik_id=ev.EtkinlikID) }}" class="btn btn-primary btn-sm">Bilet Al</a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <div style="font-size: 0.8rem; color: var(--text-dim);">Bu mekanda planlanmış etkinlik bulunmuyor.</div>
+                    {% endif %}
+                </div>
+            </div>
+        </article>
+    {% endfor %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const pills = document.getElementById("venueCityPills");
+    const grid = document.getElementById("venuesGrid");
+    const countEl = document.getElementById("venueVisibleCount");
+    if (!pills || !grid) return;
+
+    const cards = Array.from(grid.querySelectorAll(".venue-card"));
+    pills.querySelectorAll(".filter-pill").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            pills.querySelectorAll(".filter-pill").forEach(function (b) { b.classList.remove("active"); });
+            btn.classList.add("active");
+            const city = btn.getAttribute("data-city") || "";
+            let vis = 0;
+            cards.forEach(function (c) {
+                const show = !city || c.getAttribute("data-city") === city;
+                c.classList.toggle("hidden", !show);
+                if (show) vis += 1;
+            });
+            countEl.textContent = vis + " mekan listeleniyor";
+        });
+    });
+})();
+</script>
+{% endblock %}

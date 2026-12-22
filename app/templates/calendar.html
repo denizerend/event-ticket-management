@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Etkinlik Takvimi — EtkinlikBilet{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <div class="page-eyebrow" style="color: var(--brand-lime-bright);">AYLIK PROGRAM &amp; ETKİNLİK TAKVİMİ</div>
+        <h1 class="page-title">Etkinlik Takvimi</h1>
+        <p class="page-subtitle">
+            Yaklaşan konser, tiyatro ve festivalleri ay takvimi üzerinde gün gün görüntüleyin ve doğrudan detayına geçin.
+        </p>
+    </div>
+    <div style="display: flex; align-items: center; gap: 0.55rem;">
+        <a href="{{ url_for('calendar_view', yil=prev_year, ay=prev_month) }}" class="btn btn-ghost btn-sm">&larr; Önceki Ay</a>
+        <span class="badge badge-aktif" style="font-size: 0.9rem; padding: 0.45rem 1rem;">{{ month_name }} {{ year }}</span>
+        <a href="{{ url_for('calendar_view', yil=next_year, ay=next_month) }}" class="btn btn-ghost btn-sm">Sonraki Ay &rarr;</a>
+    </div>
+</section>
+
+{% if populated_months %}
+<section class="filter-bar" aria-label="Etkinlik Bulunan Aylar">
+    <div class="filter-pills">
+        {% for pm in populated_months %}
+            <a href="{{ url_for('calendar_view', yil=pm.year, ay=pm.month) }}"
+               class="filter-pill {% if pm.year == year and pm.month == month %}active{% endif %}">
+                {{ pm.label }} ({{ pm.count }})
+            </a>
+        {% endfor %}
+    </div>
+    <span class="mono" style="font-size: 0.78rem; color: var(--text-muted);">
+        Bu ayda {{ month_events|length }} etkinlik
+    </span>
+</section>
+{% endif %}
+
+<section class="calendar-board" aria-label="{{ month_name }} {{ year }} Takvimi">
+    <div class="calendar-weekdays">
+        <div>Pzt</div>
+        <div>Sal</div>
+        <div>Çar</div>
+        <div>Per</div>
+        <div>Cum</div>
+        <div>Cmt</div>
+        <div>Paz</div>
+    </div>
+
+    <div class="calendar-grid">
+        {% for week in weeks %}
+            {% for cell in week %}
+                <div class="calendar-cell {% if cell.day == 0 %}empty{% endif %} {% if cell.events %}has-events{% endif %}">
+                    {% if cell.day > 0 %}
+                        <div class="calendar-day-num tabular">{{ cell.day }}</div>
+                        <div class="calendar-day-events">
+                            {% for ev in cell.events %}
+                                <a href="{{ url_for('event_detail_view', etkinlik_id=ev.EtkinlikID) }}"
+                                   class="calendar-event-chip {% if ev.Durum == 'IPTAL' %}chip-cancelled{% elif ev.Durum == 'BITTI' %}chip-finished{% endif %}"
+                                   title="{{ ev.EtkinlikAd }} — {{ ev.MekanAdi }} ({{ ev.Sehir }})">
+                                    <span class="cal-ev-time tabular">{{ ev.BaslangicTarihi.strftime('%H:%M') }}</span>
+                                    <span class="cal-ev-name">{{ ev.EtkinlikAd }}</span>
+                                </a>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        {% endfor %}
+    </div>
+</section>
+
+{% if month_events %}
+<section style="margin-top: 1.75rem;">
+    <h2 style="margin: 0 0 1rem; font-size: 1.2rem;">{{ month_name }} {{ year }} Etkinlik Listesi</h2>
+    <div class="events-grid">
+        {% for ev in month_events %}
+            <article class="event-card has-bg-photo">
+                <div class="event-card-bg"
+                     style="background-image: url('{{ url_for('static', filename=event_bg_image(ev)) }}');"
+                     aria-hidden="true"></div>
+                <div>
+                    <div class="event-card-top">
+                        <span class="badge badge-category">{{ ev.KategoriAd }}</span>
+                        <span class="badge {% if ev.Durum == 'AKTIF' %}badge-aktif{% elif ev.Durum == 'BITTI' %}badge-neutral{% else %}badge-iptal{% endif %}">
+                            {{ ev.Durum }}
+                        </span>
+                    </div>
+                    <h3 class="event-title">{{ ev.EtkinlikAd }}</h3>
+                    <div class="event-meta-list">
+                        <div class="event-meta-item">
+                            <span class="meta-icon">&#128197;</span>
+                            <span><strong>{{ ev.BaslangicTarihi | tr_date }}</strong></span>
+                        </div>
+                        <div class="event-meta-item">
+                            <span class="meta-icon">&#128205;</span>
+                            <span>{{ ev.MekanAdi }} &bull; {{ ev.Sehir }}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="event-card-footer">
+                    <div>
+                        <span class="price-label">Başlangıç</span>
+                        <span class="price-range">{{ ev.MinFiyat | tr_money }} ₺</span>
+                    </div>
+                    <div style="display: flex; gap: 0.45rem;">
+                        <a href="{{ url_for('event_detail_view', etkinlik_id=ev.EtkinlikID) }}" class="btn btn-outline-white btn-sm">İncele</a>
+                        {% if ev.Durum == 'AKTIF' and (ev.KalanKontenjan or 0) > 0 %}
+                            <a href="{{ url_for('buy_ticket_view', etkinlik_id=ev.EtkinlikID) }}" class="btn btn-primary btn-sm">Bilet Al</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </article>
+        {% endfor %}
+    </div>
+</section>
+{% else %}
+<div class="panel empty-state" style="margin-top: 1.25rem;">
+    <p style="margin: 0;">{{ month_name }} {{ year }} ayında planlanmış etkinlik bulunmuyor. Yukarıdaki aylardan etkinlik bulunan dönemlere geçebilirsiniz.</p>
+</div>
+{% endif %}
+{% endblock %}

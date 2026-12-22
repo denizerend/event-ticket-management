@@ -4,13 +4,16 @@
 {% block content %}
 <section class="page-header">
     <div>
-        <div class="page-eyebrow">EKRAN 3 • BİLET GEÇMİŞİ &amp; ATOMİK İADE (dbo.sp_BiletIptal)</div>
+        <div class="page-eyebrow">DİJİTAL QR BİLET, GEÇMİŞ &amp; İADE YÖNETİMİ</div>
         <h1 class="page-title">Biletlerim &amp; İptal Yönetimi</h1>
         <p class="page-subtitle">
-            Müşteri bazında satılan ve iptal edilen tüm biletleri inceleyin. Aktif bir bilet iptal edildiğinde ödeme durumu <code>IADE_EDILDI</code> yapılır, <code>trg_BiletDurum_KontenjanGuncelle</code> kontenjanı +1 artırır ve numaralı koltuk tekrar satışa açılır.
+            Satın aldığınız tüm biletleri görüntüleyin, her bilet için <strong>Dijital QR Bilet Kartı</strong> oluşturun veya iptal ederek ücret iadesi alın.
         </p>
     </div>
-    <div>
+    <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+        <a href="{{ url_for('verify_ticket_view') }}" class="btn btn-ghost">
+            &#128270; QR / Kod Doğrula
+        </a>
         <a href="{{ url_for('buy_ticket_view', kullanici_id=selected_kullanici_id) if selected_kullanici_id else url_for('buy_ticket_view') }}"
            class="btn btn-primary">
             + Yeni Bilet Satın Al
@@ -18,24 +21,43 @@
     </div>
 </section>
 
-<section class="filter-bar" aria-label="Müşteri Filtresi">
-    <div class="filter-pills">
-        <a href="{{ url_for('my_tickets') }}"
-           class="filter-pill {% if selected_kullanici_id is none %}active{% endif %}">
+<section class="filter-bar" style="flex-direction: column; align-items: stretch;" aria-label="Müşteri Arama ve Filtresi">
+    <div class="toolbar-top">
+        <div class="search-box-wrap">
+            <span class="search-icon">&#128269;</span>
+            <input type="search"
+                   id="customerSearchInput"
+                   class="form-input search-input"
+                   placeholder="Müşteri adı, e-posta, etkinlik veya bilet kodu (UUID) ara..."
+                   autocomplete="off">
+        </div>
+        <button type="button" id="clearCustomerSearchBtn" class="btn btn-ghost btn-sm hidden">
+            Temizle
+        </button>
+    </div>
+
+    <div class="filter-pills" id="customerFilterPills">
+        <a href="{{ url_for('my_tickets', kullanici_id='all') }}"
+           class="filter-pill {% if selected_kullanici_id is none %}active{% endif %}"
+           data-all-pill="1">
             Tüm Müşteriler
         </a>
         {% for c in customers %}
             <a href="{{ url_for('my_tickets', kullanici_id=c.KullaniciID) }}"
-               class="filter-pill {% if selected_kullanici_id == c.KullaniciID %}active{% endif %}">
+               class="filter-pill {% if selected_kullanici_id == c.KullaniciID %}active{% endif %}"
+               data-customer-search="{{ (c.AdSoyad ~ ' ' ~ c.Eposta ~ ' ' ~ c.KullaniciID)|lower }}">
                 {{ c.AdSoyad }}
             </a>
         {% endfor %}
+        <span id="noCustomerPillMsg" class="hidden" style="font-size: 0.8rem; color: var(--text-dim); padding: 0.3rem 0.5rem;">
+            Eşleşen müşteri bulunamadı
+        </span>
     </div>
 
-    <div class="tabular" style="display: flex; gap: 0.9rem; font-size: 0.82rem; color: var(--text-muted); flex-wrap: wrap;">
-        <span>Aktif: <strong style="color: #6ee7b7;">{{ aktif_sayi }}</strong></span>
-        <span>İptal: <strong style="color: #fca5a5;">{{ iptal_sayi }}</strong></span>
-        <span>Aktif Toplam: <strong style="color: var(--text-primary);">{{ aktif_tutar | tr_money }} ₺</strong></span>
+    <div class="tabular" style="display: flex; gap: 0.9rem; font-size: 0.82rem; color: var(--text-muted); flex-wrap: wrap; padding-top: 0.65rem; border-top: 1px solid var(--border-subtle);">
+        <span>Aktif: <strong id="liveAktifCount" style="color: #6ee7b7;">{{ aktif_sayi }}</strong></span>
+        <span>İptal: <strong id="liveIptalCount" style="color: #fca5a5;">{{ iptal_sayi }}</strong></span>
+        <span>Aktif Toplam: <strong id="liveAktifTotal" style="color: var(--text-primary);">{{ aktif_tutar | tr_money }} ₺</strong></span>
     </div>
 </section>
 
@@ -45,20 +67,28 @@
         <table class="data-table">
             <thead>
                 <tr>
-                    <th>#ID &amp; Bilet Kodu (UUID)</th>
+                    <th>#ID &amp; Bilet Kodu</th>
                     <th>Müşteri</th>
                     <th>Etkinlik &amp; Mekan</th>
                     <th>Bölüm &amp; Koltuk / Kota</th>
                     <th>Satış Fiyatı</th>
-                    <th>Ödeme (1:1)</th>
+                    <th>Ödeme</th>
                     <th>Bilet Durumu</th>
-                    <th>İşlem</th>
+                    <th>Dijital Bilet &amp; İşlem</th>
                 </tr>
             </thead>
             <tbody>
                 {% for t in tickets %}
                     {% set is_active = (t.Durum == 'AKTIF') %}
-                    <tr class="{% if not is_active %}row-cancelled{% endif %}">
+                    {% if t.BlokAd and t.SiraNo is not none and t.KoltukNo is not none %}
+                        {% set seat_label = t.BlokAd ~ ' • Sıra ' ~ t.SiraNo ~ ' • No ' ~ t.KoltukNo %}
+                    {% else %}
+                        {% set seat_label = 'Kontenjan (Genel Giriş / Koltuksuz)' %}
+                    {% endif %}
+                    <tr class="ticket-row {% if not is_active %}row-cancelled{% endif %}"
+                        data-durum="{{ t.Durum }}"
+                        data-fiyat="{{ t.SatisFiyati or 0 }}"
+                        data-row-search="{{ (t.AdSoyad ~ ' ' ~ t.EtkinlikAd ~ ' ' ~ t.MekanAdi ~ ' ' ~ t.BolumAdi ~ ' ' ~ t.BiletKodu ~ ' #' ~ t.BiletID)|lower }}">
                         <td>
                             <div style="font-weight: 800; color: var(--text-primary); margin-bottom: 0.25rem;" class="mono">
                                 #{{ t.BiletID }}
@@ -71,6 +101,12 @@
                             <div style="font-size: 0.76rem; color: var(--text-dim);">
                                 {{ t.SatisTarihi | tr_datetime_short }}
                             </div>
+                            {% set tr_info = transfer_map.get(t.BiletID) %}
+                            {% if tr_info %}
+                                <div class="transfer-chip" title="{{ tr_info.TransferNotu or 'Bilet devredildi' }}">
+                                    &#8644; {{ tr_info.GonderenAd }} &rarr; {{ tr_info.AliciAd }}
+                                </div>
+                            {% endif %}
                         </td>
 
                         <td>
@@ -94,7 +130,14 @@
                         </td>
 
                         <td class="tabular" style="font-weight: 800; color: #ffffff; white-space: nowrap;">
-                            {{ t.SatisFiyati | tr_money }} ₺
+                            <div>{{ t.SatisFiyati | tr_money }} ₺</div>
+                            {% set camp_info = campaign_map.get(t.BiletID) %}
+                            {% if camp_info %}
+                                <span class="badge badge-aktif" style="font-size: 0.66rem; padding: 0.12rem 0.45rem; margin-top: 0.2rem;"
+                                      title="{{ camp_info.IndirimTutari | tr_money }} ₺ indirim uygulandı">
+                                    {{ camp_info.KampanyaKodu }} -%{{ camp_info.IndirimYuzde }}
+                                </span>
+                            {% endif %}
                         </td>
 
                         <td>
@@ -119,22 +162,51 @@
                         </td>
 
                         <td>
-                            {% if is_active %}
-                                <form method="POST"
-                                      action="{{ url_for('cancel_ticket_view', bilet_id=t.BiletID) }}"
-                                      onsubmit="return confirm('Bilet #{{ t.BiletID }} iptal edilerek ödeme iade edilecek ve kontenjan/koltuk boşa çıkarılacaktır. Onaylıyor musunuz?');">
-                                    {% if selected_kullanici_id %}
-                                        <input type="hidden" name="kullanici_id" value="{{ selected_kullanici_id }}">
-                                    {% endif %}
-                                    <button type="submit" class="btn btn-danger-outline btn-sm">
-                                        İptal Et &amp; İade Al
+                            <div style="display: flex; gap: 0.45rem; align-items: center; flex-wrap: wrap;">
+                                <button type="button"
+                                        class="btn btn-ghost btn-sm"
+                                        data-bilet-id="{{ t.BiletID }}"
+                                        data-kod="{{ t.BiletKodu }}"
+                                        data-etkinlik="{{ t.EtkinlikAd }}"
+                                        data-mekan="{{ t.MekanAdi }}"
+                                        data-bolum="{{ t.BolumAdi }}"
+                                        data-koltuk="{{ seat_label }}"
+                                        data-musteri="{{ t.AdSoyad }}"
+                                        data-fiyat="{{ t.SatisFiyati | tr_money }} ₺"
+                                        data-tarih="{{ t.SatisTarihi | tr_datetime_short }}"
+                                        data-durum="{{ t.Durum }}"
+                                        data-odeme="{{ t.OdemeDurumu or '-' }}"
+                                        onclick="openTicketModal(this)">
+                                    &#9638; Dijital QR
+                                </button>
+
+                                {% if is_active %}
+                                    <button type="button"
+                                            class="btn btn-ghost btn-sm"
+                                            data-bilet-id="{{ t.BiletID }}"
+                                            data-etkinlik="{{ t.EtkinlikAd }}"
+                                            data-sahip="{{ t.AdSoyad }}"
+                                            data-sahip-id="{{ t.KullaniciID }}"
+                                            onclick="openTransferModal(this)">
+                                        &#127873; Hediye / Devret
                                     </button>
-                                </form>
-                            {% else %}
-                                <span class="mono" style="font-size: 0.75rem; color: var(--text-dim);">
-                                    İade Tamamlandı
-                                </span>
-                            {% endif %}
+
+                                    <form method="POST"
+                                          action="{{ url_for('cancel_ticket_view', bilet_id=t.BiletID) }}"
+                                          onsubmit="return confirm('Bilet #{{ t.BiletID }} iptal edilerek ödeme iade edilecek ve kontenjan/koltuk boşa çıkarılacaktır. Onaylıyor musunuz?');">
+                                        {% if selected_kullanici_id %}
+                                            <input type="hidden" name="kullanici_id" value="{{ selected_kullanici_id }}">
+                                        {% endif %}
+                                        <button type="submit" class="btn btn-danger-outline btn-sm">
+                                            İptal &amp; İade
+                                        </button>
+                                    </form>
+                                {% else %}
+                                    <span class="mono" style="font-size: 0.73rem; color: var(--text-dim);">
+                                        İade Edildi
+                                    </span>
+                                {% endif %}
+                            </div>
                         </td>
                     </tr>
                 {% endfor %}
@@ -148,4 +220,279 @@
     </div>
     {% endif %}
 </section>
+
+<div id="qrTicketModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalEventTitle" onclick="if(event.target===this) closeTicketModal()">
+    <div class="digital-ticket-modal">
+        <div class="ticket-modal-head">
+            <div>
+                <div class="page-eyebrow" style="margin-bottom: 0.15rem;">DİJİTAL GİRİŞ BİLETİ • ETKİNLİK BİLETVERSE</div>
+                <h3 id="modalEventTitle" style="margin: 0; font-size: 1.25rem;">-</h3>
+            </div>
+            <button type="button" class="alert-close" onclick="closeTicketModal()" aria-label="Kapat">&times;</button>
+        </div>
+
+        <div class="ticket-modal-body">
+            <div class="ticket-qr-frame">
+                <img id="modalQrImg" src="" alt="Bilet QR Kodu" class="ticket-qr-svg">
+                <span id="modalStatusBadge" class="badge badge-aktif">AKTIF</span>
+            </div>
+
+            <div class="ticket-info-grid">
+                <div>
+                    <span class="price-label">Bilet No</span>
+                    <strong class="mono" id="modalTicketId">#-</strong>
+                </div>
+                <div>
+                    <span class="price-label">Bilet Sahibi</span>
+                    <strong id="modalCustomer">-</strong>
+                </div>
+                <div>
+                    <span class="price-label">Mekan</span>
+                    <strong id="modalVenue">-</strong>
+                </div>
+                <div>
+                    <span class="price-label">Bölüm</span>
+                    <strong id="modalSection">-</strong>
+                </div>
+                <div style="grid-column: 1 / -1;">
+                    <span class="price-label">Koltuk / Giriş Türü</span>
+                    <strong id="modalSeat" style="color: var(--brand-cyan);">-</strong>
+                </div>
+                <div>
+                    <span class="price-label">Ödenen Tutar</span>
+                    <strong id="modalPrice">-</strong>
+                </div>
+                <div>
+                    <span class="price-label">Satış Tarihi &amp; Ödeme</span>
+                    <strong id="modalDate" style="font-size: 0.82rem;">-</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="ticket-uuid-bar">
+            <span class="mono" id="modalUuidText" style="font-size: 0.78rem; color: #93c5fd; word-break: break-all;">-</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="copyUuidBtn" onclick="copyModalUuid()">
+                Kodu Kopyala
+            </button>
+        </div>
+
+        <div class="ticket-modal-actions">
+            <a id="modalVerifyLink" href="#" class="btn btn-primary btn-sm">
+                Kapı Girişinde Doğrula (/dogrula) &rarr;
+            </a>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="window.print()">
+                Yazdır
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="closeTicketModal()">
+                Kapat
+            </button>
+        </div>
+    </div>
+</div>
+
+<div id="transferTicketModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="transferModalTitle" onclick="if(event.target===this) closeTransferModal()">
+    <div class="digital-ticket-modal" style="max-width: 500px;">
+        <div class="ticket-modal-head">
+            <div>
+                <div class="page-eyebrow" style="margin-bottom: 0.15rem; color: var(--brand-lime-bright);">BİLET TRANSFERİ &amp; HEDİYE ET</div>
+                <h3 id="transferModalTitle" style="margin: 0; font-size: 1.18rem;">Bileti Devret</h3>
+            </div>
+            <button type="button" class="alert-close" onclick="closeTransferModal()" aria-label="Kapat">&times;</button>
+        </div>
+
+        <form id="transferForm" method="POST" action="" style="padding-top: 1.1rem;">
+            {% if selected_kullanici_id %}
+                <input type="hidden" name="return_kullanici_id" value="{{ selected_kullanici_id }}">
+            {% endif %}
+
+            <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
+                <strong id="transferEventName" style="color: #ffffff;">-</strong> etkinliği için mevcut sahip:
+                <strong id="transferCurrentOwner" style="color: var(--brand-lime-bright);">-</strong>.
+                Transfer sonrasında güvenlik için yeni QR kod üretilir ve eski kod geçersiz olur.
+            </div>
+
+            <div class="form-group" style="margin-bottom: 0.95rem;">
+                <label class="form-label" for="transferRecipientSelect">Yeni Bilet Sahibi (Alıcı)</label>
+                <select id="transferRecipientSelect" name="alici_kullanici_id" class="form-select" required>
+                    {% for c in customers %}
+                        <option value="{{ c.KullaniciID }}">{{ c.AdSoyad }} ({{ c.Eposta }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1.15rem;">
+                <label class="form-label" for="transferNoteInput">Hediye / Transfer Notu (İsteğe Bağlı)</label>
+                <input type="text"
+                       id="transferNoteInput"
+                       name="transfer_notu"
+                       class="form-input"
+                       maxlength="200"
+                       placeholder="Örn: Doğum günün kutlu olsun, iyi eğlenceler!">
+            </div>
+
+            <div class="ticket-modal-actions">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="closeTransferModal()">Vazgeç</button>
+                <button type="submit" class="btn btn-primary btn-sm">Transferi Onayla &rarr;</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const modal = document.getElementById("qrTicketModal");
+    let activeUuid = "";
+
+    window.openTicketModal = function (btn) {
+        const id = btn.getAttribute("data-bilet-id");
+        const kod = btn.getAttribute("data-kod");
+        const durum = btn.getAttribute("data-durum");
+        const odeme = btn.getAttribute("data-odeme");
+        activeUuid = kod;
+
+        document.getElementById("modalEventTitle").textContent = btn.getAttribute("data-etkinlik");
+        document.getElementById("modalTicketId").textContent = "#" + id;
+        document.getElementById("modalCustomer").textContent = btn.getAttribute("data-musteri");
+        document.getElementById("modalVenue").textContent = btn.getAttribute("data-mekan");
+        document.getElementById("modalSection").textContent = btn.getAttribute("data-bolum");
+        document.getElementById("modalSeat").textContent = btn.getAttribute("data-koltuk");
+        document.getElementById("modalPrice").textContent = btn.getAttribute("data-fiyat");
+        document.getElementById("modalDate").textContent = btn.getAttribute("data-tarih") + " (" + odeme + ")";
+        document.getElementById("modalUuidText").textContent = kod;
+        document.getElementById("modalQrImg").src = "/api/bilet/" + encodeURIComponent(kod) + "/qr.svg";
+        document.getElementById("modalVerifyLink").href = "/dogrula?kod=" + encodeURIComponent(kod);
+
+        const badge = document.getElementById("modalStatusBadge");
+        if (durum === "AKTIF") {
+            badge.className = "badge badge-aktif";
+            badge.textContent = "GEÇERLİ • AKTİF BİLET";
+        } else {
+            badge.className = "badge badge-iptal";
+            badge.textContent = "İPTAL EDİLDİ • GEÇERSİZ";
+        }
+
+        document.getElementById("copyUuidBtn").textContent = "Kodu Kopyala";
+        modal.classList.remove("hidden");
+    };
+
+    window.closeTicketModal = function () {
+        modal.classList.add("hidden");
+    };
+
+    window.copyModalUuid = function () {
+        if (!activeUuid) return;
+        navigator.clipboard.writeText(activeUuid).then(function () {
+            document.getElementById("copyUuidBtn").textContent = "Kopyalandı ✓";
+        });
+    };
+
+    const transferModal = document.getElementById("transferTicketModal");
+    const transferForm = document.getElementById("transferForm");
+    const transferRecipientSelect = document.getElementById("transferRecipientSelect");
+
+    window.openTransferModal = function (btn) {
+        const biletId = btn.getAttribute("data-bilet-id");
+        const sahipId = btn.getAttribute("data-sahip-id");
+        document.getElementById("transferModalTitle").textContent = "Bilet #" + biletId + " Devret / Hediye Et";
+        document.getElementById("transferEventName").textContent = btn.getAttribute("data-etkinlik");
+        document.getElementById("transferCurrentOwner").textContent = btn.getAttribute("data-sahip");
+        document.getElementById("transferNoteInput").value = "";
+        transferForm.action = "/bilet/" + biletId + "/transfer";
+
+        let firstValid = null;
+        Array.from(transferRecipientSelect.options).forEach(function (opt) {
+            const isSame = opt.value === sahipId;
+            opt.disabled = isSame;
+            if (!isSame && firstValid === null) firstValid = opt.value;
+        });
+        if (firstValid !== null) transferRecipientSelect.value = firstValid;
+
+        transferModal.classList.remove("hidden");
+    };
+
+    window.closeTransferModal = function () {
+        if (transferModal) transferModal.classList.add("hidden");
+    };
+
+    document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+            if (!modal.classList.contains("hidden")) closeTicketModal();
+            if (transferModal && !transferModal.classList.contains("hidden")) closeTransferModal();
+        }
+    });
+
+    const searchInput = document.getElementById("customerSearchInput");
+    const clearBtn = document.getElementById("clearCustomerSearchBtn");
+    const pillsWrap = document.getElementById("customerFilterPills");
+    const noCustMsg = document.getElementById("noCustomerPillMsg");
+    const rows = Array.from(document.querySelectorAll("tr.ticket-row"));
+    const aktifEl = document.getElementById("liveAktifCount");
+    const iptalEl = document.getElementById("liveIptalCount");
+    const totalEl = document.getElementById("liveAktifTotal");
+
+    function formatMoneyTR(val) {
+        return Number(val || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₺";
+    }
+
+    if (searchInput && pillsWrap) {
+        const custPills = Array.from(pillsWrap.querySelectorAll(".filter-pill[data-customer-search]"));
+
+        function applyCustomerSearch() {
+            const q = (searchInput.value || "").trim().toLocaleLowerCase("tr-TR");
+            if (clearBtn) clearBtn.classList.toggle("hidden", !q);
+
+            let matchedPills = 0;
+            custPills.forEach(function (pill) {
+                const hay = (pill.getAttribute("data-customer-search") || "").toLocaleLowerCase("tr-TR");
+                const ok = !q || hay.indexOf(q) !== -1;
+                pill.classList.toggle("hidden", !ok);
+                if (ok) matchedPills += 1;
+            });
+            if (noCustMsg) noCustMsg.classList.toggle("hidden", matchedPills > 0 || !q);
+
+            let aktifCount = 0;
+            let iptalCount = 0;
+            let aktifSum = 0;
+            rows.forEach(function (tr) {
+                const hay = (tr.getAttribute("data-row-search") || "").toLocaleLowerCase("tr-TR");
+                const ok = !q || hay.indexOf(q) !== -1;
+                tr.classList.toggle("hidden", !ok);
+                if (ok) {
+                    const durum = tr.getAttribute("data-durum");
+                    const fiyat = parseFloat(tr.getAttribute("data-fiyat") || "0") || 0;
+                    if (durum === "AKTIF") {
+                        aktifCount += 1;
+                        aktifSum += fiyat;
+                    } else {
+                        iptalCount += 1;
+                    }
+                }
+            });
+
+            if (aktifEl) aktifEl.textContent = String(aktifCount);
+            if (iptalEl) iptalEl.textContent = String(iptalCount);
+            if (totalEl) totalEl.textContent = formatMoneyTR(aktifSum);
+        }
+
+        searchInput.addEventListener("input", applyCustomerSearch);
+        searchInput.addEventListener("keydown", function (e) {
+            if (e.key === "Enter") {
+                const visiblePills = custPills.filter(function (p) { return !p.classList.contains("hidden"); });
+                if (visiblePills.length === 1) {
+                    window.location.href = visiblePills[0].href;
+                }
+            }
+        });
+        if (clearBtn) {
+            clearBtn.addEventListener("click", function () {
+                searchInput.value = "";
+                applyCustomerSearch();
+                searchInput.focus();
+            });
+        }
+    }
+})();
+</script>
 {% endblock %}
