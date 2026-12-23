@@ -1,20 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Mekanlar &amp; Salonlar — EtkinlikBilet{% endblock %}
+{% block title %}Mekanlar &amp; Salonlar — BiletVerse{% endblock %}
 
 {% block content %}
 <section class="page-header">
     <div>
-        <div class="page-eyebrow" style="color: var(--brand-lime-bright);">AYRICALIKLI MEKANLAR &amp; SALONLAR</div>
+        <div class="page-eyebrow">AYRICALIKLI MEKANLAR &amp; SALONLAR</div>
         <h1 class="page-title">Mekanlar &amp; Salon Rehberi</h1>
         <p class="page-subtitle">
             Sistemde kayıtlı tüm konser salonları, açıkhava sahneleri ve antik tiyatroları kapasiteleri, fiziksel koltuk blokları ve yaklaşan etkinlikleriyle keşfedin.
         </p>
     </div>
+    {% if is_staff %}
     <div>
         <a href="{{ url_for('manage_events_view') }}" class="btn btn-primary">
             + Mekana Etkinlik Ekle
         </a>
     </div>
+    {% endif %}
 </section>
 
 <section class="filter-bar" aria-label="Şehir Filtresi">
@@ -35,8 +37,8 @@
         {% set first_ev = v_events[0] if v_events else None %}
         <article class="venue-card" data-city="{{ v.Sehir }}">
             {% if first_ev %}
-                <div class="venue-card-cover"
-                     style="background-image: url('{{ url_for('static', filename=event_bg_image(first_ev)) }}');">
+                <div class="venue-card-cover">
+                    <img src="{{ url_for('static', filename=event_thumb(first_ev)) }}" alt="" width="640" height="400" loading="lazy">
                     <span class="badge badge-aktif">{{ v.Sehir }}</span>
                     <span class="hero-format-chip">KAPASİTE: {{ v.Kapasite }} KİŞİ</span>
                 </div>
@@ -44,18 +46,18 @@
 
             <div class="venue-card-body">
                 <h2 class="venue-card-title">{{ v.MekanAdi }}</h2>
-                <p class="venue-card-addr">&#128205; {{ v.Adres }}</p>
+                <p class="venue-card-addr">{{ ikon('konum') }} {{ v.Adres }}</p>
 
                 <div class="venue-blocks-wrap">
                     <div class="price-label" style="margin-bottom: 0.4rem;">Oturma Blokları</div>
                     {% if v.Bloklar %}
                         <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
                             {% for blk in v.Bloklar %}
-                                <span class="seat-chip">&#128186; {{ blk.BlokAd }} ({{ blk.KoltukSayisi }} koltuk)</span>
+                                <span class="seat-chip">{{ ikon('koltuk') }} {{ blk.BlokAd }} ({{ blk.KoltukSayisi }} koltuk)</span>
                             {% endfor %}
                         </div>
                     {% else %}
-                        <span class="seat-chip quota">&#9889; Açıkhava / Genel Giriş Kontenjan Mekanı</span>
+                        <span class="seat-chip quota">{{ ikon('kisiler') }} Açıkhava / Genel Giriş Kontenjan Mekanı</span>
                     {% endif %}
                 </div>
 
@@ -70,7 +72,7 @@
                                         {{ ev.EtkinlikAd }}
                                     </a>
                                     <span style="font-size: 0.74rem; color: var(--text-muted);">
-                                        {{ ev.BaslangicTarihi | tr_date }} &bull; {{ ev.SatisTipi }}
+                                        {{ ev.BaslangicTarihi | tr_date }} &bull; {{ ev.SatisTipi | sale_label }}
                                     </span>
                                 </div>
                                 <div style="display: flex; gap: 0.35rem; flex-shrink: 0;">

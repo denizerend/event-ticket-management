@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="ara" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></symbol>
+  <symbol id="kalp" viewBox="0 0 24 24"><path d="M12 20.5C5.5 16 3 12.6 3 9a4.8 4.8 0 0 1 9-2.3A4.8 4.8 0 0 1 21 9c0 3.600-2.500 7-9 11.500Z"/></symbol>
+  <symbol id="zil" viewBox="0 0 24 24"><path d="M6 16V10.500a6 6 0 0 1 12 0V16l1.500 2h-15Z"/><path d="M10 21h4"/></symbol>
+  <symbol id="bilet" viewBox="0 0 24 24"><path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4Z"/><path d="M14.500 9v1.500M14.500 13.500V15"/></symbol>
+  <symbol id="qr" viewBox="0 0 24 24"><path d="M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h2.500v2.500H14ZM20 14v3M17.500 20H20M14 20h.500"/></symbol>
+  <symbol id="grafik" viewBox="0 0 24 24"><path d="M4 20h16M7 16v-4M12 16V6M17 16v-7"/></symbol>
+  <symbol id="ayar" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></symbol>
+  <symbol id="onay" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></symbol>
+  <symbol id="red" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="uyari" viewBox="0 0 24 24"><path d="M12 4 21.500 20h-19Z"/><path d="M12 10v4.500M12 17.200v.100"/></symbol>
+  <symbol id="konum" viewBox="0 0 24 24"><path d="M12 21c-4.500-4.500-7-8-7-11a7 7 0 0 1 14 0c0 3-2.500 6.500-7 11Z"/><circle cx="12" cy="10" r="2.500"/></symbol>
+  <symbol id="takvim" viewBox="0 0 24 24"><path d="M4 6h16v14H4ZM4 10.500h16M8 3.500V8M16 3.500V8"/></symbol>
+  <symbol id="etiket" viewBox="0 0 24 24"><path d="M4 4h8l8.500 8.500-8 8L4 12Z"/><path d="M8 8h.100"/></symbol>
+  <symbol id="koltuk" viewBox="0 0 24 24"><path d="M7 11V5h10v6"/><path d="M4 10v8h16v-8M4 14.500h16M6.500 18v2.500M17.500 18v2.500"/></symbol>
+  <symbol id="kisiler" viewBox="0 0 24 24"><circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 20c0-4 2.500-6 6.500-6s6.500 2 6.500 6M15.500 5.200a3.500 3.500 0 0 1 0 6.600M18 14.500c2.300.800 3.500 2.600 3.500 5.500"/></symbol>
+  <symbol id="indir" viewBox="0 0 24 24"><path d="M12 4v11M7.500 11 12 15.500 16.500 11M4.500 20h15"/></symbol>
+  <symbol id="hediye" viewBox="0 0 24 24"><path d="M3.500 8h17v4h-17ZM5 12v8.500h14V12M12 8v12.500M12 8C8 8 7 6.500 7 5.500 7 3 11 3 12 8c1-5 5-5 5-2.500C17 6.500 16 8 12 8Z"/></symbol>
+  <symbol id="devir" viewBox="0 0 24 24"><path d="M4 8h15M15.500 4.500 19 8l-3.500 3.500M20 16H5M8.500 12.500 5 16l3.500 3.500"/></symbol>
+  <symbol id="paylas" viewBox="0 0 24 24"><path d="M12 15.500V4M8 7.500 12 3.500l4 4M6.500 11H5v9.500h14V11h-1.500"/></symbol>
+</svg>

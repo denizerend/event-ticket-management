@@ -1,369 +1,211 @@
 {% extends "base.html" %}
-{% block title %}Canlı Bilet Satın Al — Etkinlik &amp; Bilet Yönetim Sistemi{% endblock %}
+{% block title %}Bilet Al{% if selected_event %}: {{ selected_event.EtkinlikAd }}{% endif %} — BiletVerse{% endblock %}
 
 {% block content %}
-<section class="page-header">
-    <div>
-        <div class="page-eyebrow">HIZLI BİLET SATIN ALMA</div>
-        <h1 class="page-title">Canlı Bilet Satın Al</h1>
-        <p class="page-subtitle">
-            Numaralı bölümlerde sahne haritasından <strong>tek veya birden fazla koltuk</strong> seçebilir, kontenjanlı (ayakta) bölümlerde ise <strong>bilet adedi</strong> belirleyerek hızlıca biletinizi alabilirsiniz.
-        </p>
-    </div>
-    <div>
-        <a href="{{ url_for('my_tickets') }}" class="btn btn-ghost">
-            Satılan Biletleri Gör &rarr;
-        </a>
-    </div>
-</section>
+{% if not selected_event %}
+<div class="panel empty-state"><p>Şu anda satışta etkinlik yok.</p></div>
+{% else %}
+<form id="purchaseForm" class="booking" method="POST" action="{{ url_for('buy_ticket_view') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="etkinlik_id" value="{{ selected_event_id }}">
+    <input type="hidden" name="koltuklar" id="koltuklarInput" value="">
 
-<section class="wizard-stepper" aria-label="Bilet Satın Alma Adımları">
-    <div class="wizard-step completed" id="wizStep1">
-        <span class="wizard-dot">1</span>
-        <span>Etkinlik &amp; Bölüm</span>
-    </div>
-    <div class="wizard-line"></div>
-    <div class="wizard-step active" id="wizStep2">
-        <span class="wizard-dot">2</span>
-        <span>Koltuk / Adet Seçimi</span>
-    </div>
-    <div class="wizard-line"></div>
-    <div class="wizard-step" id="wizStep3">
-        <span class="wizard-dot">3</span>
-        <span>Ödeme &amp; Onay</span>
-    </div>
-</section>
-
-<form id="purchaseForm" method="POST" action="{{ url_for('buy_ticket_view') }}">
-    <input type="hidden" name="bolum_id" id="bolumIdInput" value="{{ selected_bolum_id }}">
-    <input type="hidden" name="koltuk_id" id="koltukIdInput" value="">
-    <input type="hidden" name="koltuk_ids" id="koltukIdsInput" value="">
-
-    <div class="buy-layout">
-
-        <div>
-
-            <div class="panel">
-                <h2 class="panel-title">
-                    <span><span class="step-num">1</span>Müşteri ve Etkinlik Seçimi</span>
-                    {% if selected_event %}
-                        <span id="eventTypeBadge" class="badge {% if selected_event.SatisTipi == 'KARMA' %}badge-karma{% elif selected_event.SatisTipi == 'NUMARALI' %}badge-numarali{% else %}badge-kontenjan{% endif %}">
-                            {{ selected_event.SatisTipi }}
-                        </span>
-                    {% endif %}
-                </h2>
-
-                <div class="form-grid-2">
-                    <div class="form-group">
-                        <label class="form-label" for="kullaniciSelect">Müşteri Hesabı (MUSTERI Rolü)</label>
-                        <select class="form-select" id="kullaniciSelect" name="kullanici_id" required>
-                            {% for c in customers %}
-                                <option value="{{ c.KullaniciID }}"
-                                        data-name="{{ c.AdSoyad }}"
-                                        {% if c.KullaniciID == selected_kullanici_id %}selected{% endif %}>
-                                    #{{ c.KullaniciID }} — {{ c.AdSoyad }} ({{ c.Eposta }})
-                                </option>
-                            {% endfor %}
-                        </select>
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label" for="etkinlikSelect">Etkinlik Seçiniz</label>
-                        <select class="form-select" id="etkinlikSelect" name="etkinlik_id" required>
-                            {% for ev in events %}
-                                <option value="{{ ev.EtkinlikID }}"
-                                        data-title="{{ ev.EtkinlikAd }}"
-                                        data-venue="{{ ev.MekanAdi }} • {{ ev.Sehir }}"
-                                        data-type="{{ ev.SatisTipi }}"
-                                        {% if ev.EtkinlikID == selected_event_id %}selected{% endif %}>
-                                    [{{ ev.SatisTipi }}] {{ ev.EtkinlikAd }} — {{ ev.MekanAdi }} (Kalan: {{ ev.KalanKontenjan }})
-                                </option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                </div>
+    <div class="booking-main">
+        <header class="booking-head">
+            <div class="booking-head-bg" style="background-image: url('{{ url_for('static', filename=event_bg_image(selected_event)) }}');" aria-hidden="true"></div>
+            <img class="booking-thumb" src="{{ url_for('static', filename=event_thumb(selected_event)) }}" alt="">
+            <div class="booking-event">
+                <h1>{{ selected_event.EtkinlikAd }}</h1>
+                <p>{{ selected_event.MekanAdi }}, {{ selected_event.Sehir }}<br>{{ selected_event.BaslangicTarihi | tr_date }}</p>
+                <button type="button" class="link-btn" id="changeEventBtn" aria-expanded="false" aria-controls="changeEventBox">Etkinliği değiştir</button>
             </div>
-
-            <div class="panel">
-                <h2 class="panel-title">
-                    <span><span class="step-num">2</span>Bilet Bölümü Seçimi</span>
-                    <span class="mono" style="font-size: 0.76rem; color: var(--text-muted);" id="sectionCountLabel">
-                        {{ sections|length }} bölüm listelendi
-                    </span>
-                </h2>
-
-                <div id="sectionsContainer" class="sections-grid">
-                    {% for s in sections %}
-                        {% set is_selected = (s.BolumID == selected_bolum_id) %}
-                        <button type="button"
-                                class="section-card {% if is_selected %}selected{% endif %} {% if s.KalanKontenjan <= 0 %}sold-out{% endif %}"
-                                data-bolum-id="{{ s.BolumID }}"
-                                data-bolum-adi="{{ s.BolumAdi }}"
-                                data-koltuklu="{{ '1' if s.KoltukluMu else '0' }}"
-                                data-fiyat="{{ s.BirimFiyat }}"
-                                data-kalan="{{ s.KalanKontenjan }}"
-                                data-toplam="{{ s.ToplamKontenjan }}"
-                                onclick="selectSectionCard(this)">
-                            <div class="section-card-head">
-                                <span class="section-name">{{ s.BolumAdi }}</span>
-                                {% if s.KoltukluMu %}
-                                    <span class="badge badge-numarali">Numaralı Koltuk</span>
-                                {% else %}
-                                    <span class="badge badge-kontenjan">Kontenjan / Ayakta</span>
-                                {% endif %}
-                            </div>
-                            <div class="section-price">{{ s.BirimFiyat | tr_money }} ₺</div>
-                            <div class="section-quota tabular">
-                                <span>Kalan Kontenjan:</span>
-                                <strong>{{ s.KalanKontenjan }} / {{ s.ToplamKontenjan }}</strong>
-                            </div>
-                        </button>
+            <p class="booking-timer hidden" id="headTimer"><strong data-hold-timer></strong> bileti almak için <br>kalan süre</p>
+            <div class="booking-change hidden" id="changeEventBox">
+                <label class="form-label" for="etkinlikSelect">Etkinlik seçin</label>
+                <select class="form-select" id="etkinlikSelect">
+                    {% for ev in events %}
+                        <option value="{{ ev.EtkinlikID }}" {% if ev.EtkinlikID == selected_event_id %}selected{% endif %}>
+                            {{ ev.EtkinlikAd }} — {{ ev.MekanAdi }} ({% if ev.KalanKontenjan %}{{ ev.KalanKontenjan }} bilet kaldı{% else %}tükendi{% endif %})
+                        </option>
                     {% endfor %}
+                </select>
+            </div>
+        </header>
+
+        <div class="hall">
+            {% set koltuklular = sections | selectattr("KoltukluMu") | list %}
+            {% set acik = koltuklular | selectattr("KalanKontenjan") | sort(attribute="BirimFiyat") %}
+            {% if acik %}
+            <div class="seat-finder">
+                <div>
+                    <label for="finderCount">Kaç kişisiniz?</label>
+                    <select id="finderCount" class="form-select form-select-sm">
+                        {% for n in range(1, max_adet + 1) %}<option value="{{ n }}" {% if n == 2 %}selected{% endif %}>{{ n }} kişi</option>{% endfor %}
+                    </select>
                 </div>
+                <div {% if acik | length == 1 %}hidden{% endif %}>
+                    <label for="finderSection">Bölüm</label>
+                    <select id="finderSection" class="form-select form-select-sm">
+                        <option value="">En uygun fiyatlı</option>
+                        {% for s in acik %}<option value="{{ s.BolumID }}">{{ s.BolumAdi }}, {{ s.BirimFiyat | tr_money }} ₺</option>{% endfor %}
+                    </select>
+                </div>
+                <button type="button" id="finderBtn" class="btn btn-primary">Yan yana yer bul</button>
+            </div>
+            {% endif %}
+            {% if koltuklular %}
+            <ul class="hall-legend">
+                <li class="is-free"><i aria-hidden="true"></i>Boş</li>
+                <li class="is-taken"><i aria-hidden="true"></i>Dolu</li>
+                <li class="is-mine"><i aria-hidden="true"></i>Seçtiğiniz</li>
+            </ul>
+            <div class="hall-zoom" role="group" aria-label="Salon planı boyutu">
+                <button type="button" data-zoom="-1" aria-label="Planı küçült">&minus;</button>
+                <button type="button" data-zoom="0">Sığdır</button>
+                <button type="button" data-zoom="1" aria-label="Planı büyüt">+</button>
+            </div>
+            {% endif %}
+
+            <div class="hall-stage" aria-hidden="true">
+                <svg viewBox="0 0 540 56" preserveAspectRatio="none">
+                    <defs><linearGradient id="sahneIsik" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.13"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+                    <path d="M0 40 Q270 -36 540 40 L500 56 Q270 0 40 56 Z" fill="url(#sahneIsik)"/>
+                    <path d="M0 40 Q270 -36 540 40" fill="none" stroke="#a1a1aa" stroke-width="1.2" vector-effect="non-scaling-stroke"/>
+                </svg>
+                <span>Sahne</span>
             </div>
 
-            <div class="panel">
-                <h2 class="panel-title">
-                    <span><span class="step-num">3</span>Koltuk Seçimi / Adet Belirleme</span>
-                    <span id="seatModeChip" class="badge {% if selected_section and selected_section.KoltukluMu %}badge-numarali{% else %}badge-kontenjan{% endif %}">
-                        {% if selected_section and selected_section.KoltukluMu %}
-                            Çoklu Koltuk Seçimi
-                        {% else %}
-                            Adetli Genel Giriş
-                        {% endif %}
-                    </span>
-                </h2>
+            <p id="seatMessage" class="seat-message" role="status" aria-live="polite"></p>
 
-                <div id="seatedSectionWrapper" class="{% if not (selected_section and selected_section.KoltukluMu) %}hidden{% endif %}">
-                    <div class="multi-seat-toolbar">
-                        <span>&#128186; Boş koltuklara tıklayarak <strong>birden fazla koltuk</strong> seçebilirsiniz.</span>
-                        <div style="display: flex; align-items: center; gap: 0.6rem;">
-                            <span class="badge badge-aktif" id="selectedSeatCountBadge">0 koltuk seçili</span>
-                            <button type="button" class="btn btn-ghost btn-sm" id="clearSeatsBtn" onclick="clearSelectedSeats()">
-                                Seçimi Temizle
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="stage-arena">
-                        <div class="stage-banner">SAHNE (STAGE)</div>
-
-                        <div class="seat-legend">
-                            <span class="legend-item">
-                                <span class="legend-swatch swatch-free"></span>
-                                <span>Boş Koltuk (Seçilebilir)</span>
-                            </span>
-                            <span class="legend-item">
-                                <span class="legend-swatch swatch-selected"></span>
-                                <span>Seçili Koltuk(lar)</span>
-                            </span>
-                            <span class="legend-item">
-                                <span class="legend-swatch swatch-occupied"></span>
-                                <span>DOLU (Aktif Satılmış)</span>
-                            </span>
-                        </div>
-
-                        <div id="seatRowsContainer" class="seat-rows">
-                            {% for row in seat_rows %}
-                                <div class="seat-row">
-                                    <div class="row-label">Sıra {{ row.sira_no }}</div>
-                                    {% for seat in row.koltuklar %}
-                                        {% if seat.BosMu %}
-                                            <button type="button"
-                                                    class="seat-tile free"
-                                                    data-koltuk-id="{{ seat.KoltukID }}"
-                                                    data-short="S{{ seat.SiraNo }}-K{{ seat.KoltukNo }}"
-                                                    data-label="{{ seat.BlokAd }} • Sıra {{ seat.SiraNo }} • Koltuk {{ seat.KoltukNo }}"
-                                                    data-bos="1"
-                                                    title="{{ seat.BlokAd }} • Sıra {{ seat.SiraNo }} • Koltuk {{ seat.KoltukNo }} • Boş"
-                                                    onclick="handleSeatClick(this)">
-                                                <span class="seat-code">S{{ seat.SiraNo }}-K{{ seat.KoltukNo }}</span>
-                                                <span class="seat-state">BOŞ</span>
-                                            </button>
-                                        {% else %}
-                                            <button type="button"
-                                                    class="seat-tile occupied"
-                                                    data-koltuk-id="{{ seat.KoltukID }}"
-                                                    data-short="S{{ seat.SiraNo }}-K{{ seat.KoltukNo }}"
-                                                    data-label="{{ seat.BlokAd }} • Sıra {{ seat.SiraNo }} • Koltuk {{ seat.KoltukNo }} (DOLU)"
-                                                    data-bos="0"
-                                                    title="{{ seat.BlokAd }} • Sıra {{ seat.SiraNo }} • Koltuk {{ seat.KoltukNo }} • Dolu"
-                                                    onclick="handleSeatClick(this)">
-                                                <span class="seat-code">S{{ seat.SiraNo }}-K{{ seat.KoltukNo }}</span>
-                                                <span class="seat-state">DOLU</span>
-                                            </button>
-                                        {% endif %}
+            {% for s in sections %}
+                <section class="hall-section {% if s.KalanKontenjan <= 0 %}is-soldout{% endif %}" id="bolum-{{ s.BolumID }}"
+                         data-bolum="{{ s.BolumID }}" data-ad="{{ s.BolumAdi }}" data-fiyat="{{ s.BirimFiyat }}"
+                         data-kalan="{{ s.KalanKontenjan }}" data-koltuklu="{{ '1' if s.KoltukluMu else '0' }}"
+                         aria-labelledby="bolumAd-{{ s.BolumID }}">
+                    {% if s.KoltukluMu %}
+                        <h2 class="hall-section-name" id="bolumAd-{{ s.BolumID }}">{{ s.BolumAdi }} <span>({{ s.BirimFiyat | tr_money }} ₺) · <span data-bos-yazi>{% if s.KalanKontenjan > 0 %}{{ s.KalanKontenjan }} boş koltuk{% else %}Tükendi{% endif %}</span></span></h2>
+                        {% if s.siralar %}
+                        <div class="hall-plan" data-sutun="{{ s.sutun }}">
+                            <div class="hall-grid" style="--sutun: {{ s.sutun }}">
+                                {% for row in s.siralar %}
+                                <div class="hall-row" role="group" aria-label="Sıra {{ row.sira_no | row_letter }}">
+                                    <span class="hall-row-no" aria-hidden="true">{{ row.sira_no | row_letter }}</span>
+                                    {% for k in row.koltuklar %}
+                                    <button type="button" class="seat" style="grid-column: {{ k.X + 1 }} / span 2" data-x="{{ k.X }}" data-bolum="{{ s.BolumID }}" data-koltuk="{{ k.KoltukID }}" data-durum="{{ k.Durum }}" data-kalan-saniye="{{ k.KalanSaniye or '' }}" data-ad="Sıra {{ k.SiraNo | row_letter }} No {{ k.KoltukNo }}"><span class="seat-no" aria-hidden="true">{{ k.KoltukNo }}</span></button>
                                     {% endfor %}
+                                    <span class="hall-row-no is-end" aria-hidden="true">{{ row.sira_no | row_letter }}</span>
                                 </div>
-                            {% endfor %}
-                        </div>
-                    </div>
-                </div>
-
-                <div id="quotaSectionWrapper" class="{% if selected_section and selected_section.KoltukluMu %}hidden{% endif %}">
-                    <div class="quota-arch-box">
-                        <div class="quota-arch-title">
-                            <span>&#9889;</span>
-                            <span>Kontenjanlı (Ayakta / Genel Giriş) — Toplu Adet Seçimi</span>
-                        </div>
-                        <p class="quota-arch-desc" style="margin-bottom: 1rem;">
-                            Bu bölüm ayakta / genel giriş kapsamındadır. Almak istediğiniz bilet adedini seçerek tek adımda satın alabilirsiniz.
-                        </p>
-
-                        <div class="qty-picker-row">
-                            <div>
-                                <div class="form-label" style="color: #fef3c7;">Satın Alınacak Bilet Adedi</div>
-                                <div style="font-size: 0.76rem; color: #fde68a; opacity: 0.85;">Tek işlemde en fazla 10 adet</div>
-                            </div>
-                            <div class="qty-stepper">
-                                <button type="button" class="qty-btn" onclick="stepQuantity(-1)">&minus;</button>
-                                <input type="number"
-                                       id="adetInput"
-                                       name="adet"
-                                       class="qty-input tabular"
-                                       value="1"
-                                       min="1"
-                                       max="10"
-                                       onchange="clampQuantity()">
-                                <button type="button" class="qty-btn" onclick="stepQuantity(1)">+</button>
-                            </div>
-                            <div class="qty-quick-pills">
-                                <button type="button" class="filter-pill" onclick="setQuantity(1)">1 Adet</button>
-                                <button type="button" class="filter-pill" onclick="setQuantity(2)">2 Adet</button>
-                                <button type="button" class="filter-pill" onclick="setQuantity(3)">3 Adet</button>
-                                <button type="button" class="filter-pill" onclick="setQuantity(5)">5 Adet</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="panel">
-                <h2 class="panel-title">
-                    <span><span class="step-num">4</span>Ödeme Yöntemi</span>
-                </h2>
-                <div class="payment-options">
-                    <label class="payment-radio">
-                        <input type="radio" name="odeme_yontemi" value="KREDI_KARTI" checked onchange="updateSummary()">
-                        <span class="payment-tile">
-                            <span>&#128179; Kredi Kartı</span>
-                            <span class="mono" style="font-size: 0.7rem; color: var(--text-muted);">KREDI_KARTI</span>
-                        </span>
-                    </label>
-                    <label class="payment-radio">
-                        <input type="radio" name="odeme_yontemi" value="BANKA_KARTI" onchange="updateSummary()">
-                        <span class="payment-tile">
-                            <span>&#127974; Banka Kartı</span>
-                            <span class="mono" style="font-size: 0.7rem; color: var(--text-muted);">BANKA_KARTI</span>
-                        </span>
-                    </label>
-                    <label class="payment-radio">
-                        <input type="radio" name="odeme_yontemi" value="HAVALE" onchange="updateSummary()">
-                        <span class="payment-tile">
-                            <span>&#128184; Havale / EFT</span>
-                            <span class="mono" style="font-size: 0.7rem; color: var(--text-muted);">HAVALE</span>
-                        </span>
-                    </label>
-                </div>
-            </div>
-        </div>
-
-        <aside class="summary-sticky">
-            <div class="panel" style="overflow: hidden;">
-                {% if selected_event %}
-                    <div id="summaryEventCover"
-                         class="summary-event-cover"
-                         style="background-image: url('{{ url_for('static', filename=event_bg_image(selected_event)) }}');">
-                        <span class="badge badge-aktif" id="reservationTimerBadge" style="display: none;">
-                            &#9201; Rezervasyon: <strong id="reservationTimerText" class="tabular">05:00</strong>
-                        </span>
-                    </div>
-                {% endif %}
-
-                <h2 class="panel-title">
-                    <span>İşlem &amp; Bilet Özeti</span>
-                    <span class="badge badge-aktif">Güvenli Ödeme</span>
-                </h2>
-
-                <div class="summary-rows">
-                    <div class="summary-row">
-                        <span class="summary-key">Müşteri</span>
-                        <span class="summary-val" id="sumCustomer">-</span>
-                    </div>
-                    <div class="summary-row">
-                        <span class="summary-key">Etkinlik</span>
-                        <span class="summary-val" id="sumEvent">-</span>
-                    </div>
-                    <div class="summary-row">
-                        <span class="summary-key">Bilet Bölümü</span>
-                        <span class="summary-val" id="sumSection">-</span>
-                    </div>
-                    <div class="summary-row">
-                        <span class="summary-key">Koltuk / Kota</span>
-                        <span class="summary-val" id="sumSeat">-</span>
-                    </div>
-                    <div class="summary-row">
-                        <span class="summary-key">Bilet Adedi</span>
-                        <span class="summary-val tabular" id="sumCount">1 Adet</span>
-                    </div>
-                    <div class="summary-row">
-                        <span class="summary-key">Ödeme Yöntemi</span>
-                        <span class="summary-val mono" id="sumPayment">KREDI_KARTI</span>
-                    </div>
-
-                    <div class="coupon-box">
-                        <div class="coupon-input-row">
-                            <input type="text"
-                                   id="kampanyaKoduInput"
-                                   name="kampanya_kodu"
-                                   value="{{ prefill_kod or '' }}"
-                                   class="form-input mono"
-                                   style="padding: 0.48rem 0.7rem; font-size: 0.82rem; text-transform: uppercase;"
-                                   placeholder="İndirim kodu (örn: YILBASI25)">
-                            <button type="button" class="btn btn-ghost btn-sm" onclick="applyCouponCode()">Uygula</button>
-                            <button type="button" id="clearCouponBtn" class="btn btn-danger-outline btn-sm hidden" onclick="clearCouponCode()">&times;</button>
-                        </div>
-                        <div id="couponFeedback" class="coupon-feedback hidden"></div>
-                        {% if valid_campaigns %}
-                            <div class="coupon-quick-chips">
-                                {% for c in valid_campaigns[:3] %}
-                                    <button type="button"
-                                            class="coupon-chip-btn"
-                                            onclick="pickQuickCoupon('{{ c.KampanyaKodu }}')"
-                                            title="{{ c.Baslik }}">
-                                        {{ c.KampanyaKodu }} (-%{{ c.IndirimYuzde }})
-                                    </button>
                                 {% endfor %}
                             </div>
+                        </div>
+                        {% else %}
+                            <p class="buy-hint">Bu bölüme tanımlı koltuk bulunamadı.</p>
                         {% endif %}
-                    </div>
+                    {% else %}
+                        <div class="hall-standing">
+                            <div>
+                                <h2 class="hall-section-name" id="bolumAd-{{ s.BolumID }}">{{ s.BolumAdi }} <span>({{ s.BirimFiyat | tr_money }} ₺)</span></h2>
+                                <p>Koltuk numarası yok. <span data-kalan-yazi>{% if s.KalanKontenjan > 0 %}{{ s.KalanKontenjan }} bilet kaldı{% else %}Tükendi{% endif %}</span></p>
+                            </div>
+                            <div class="qty-stepper">
+                                <button type="button" class="qty-btn" data-adim="-1" aria-label="{{ s.BolumAdi }}, bir azalt">&minus;</button>
+                                <input type="number" name="adet_{{ s.BolumID }}" class="qty-input tabular" value="0" min="0" max="{{ max_adet }}" aria-label="{{ s.BolumAdi }} bilet adedi" {% if s.KalanKontenjan <= 0 %}disabled{% endif %}>
+                                <button type="button" class="qty-btn" data-adim="1" aria-label="{{ s.BolumAdi }}, bir artır">+</button>
+                            </div>
+                        </div>
+                    {% endif %}
+                </section>
+            {% else %}
+                <p class="buy-hint">Bu etkinlikte satışta bölüm yok.</p>
+            {% endfor %}
+        </div>
+    </div>
 
-                    <div id="sumDiscountRow" class="summary-row hidden">
-                        <span class="summary-key" id="sumDiscountLabel" style="color: var(--brand-lime-bright);">İndirim</span>
-                        <span class="summary-val tabular" id="sumDiscountVal" style="color: var(--brand-lime-bright);">-0,00 ₺</span>
-                    </div>
+    <div id="seatTip" class="seat-tip" aria-hidden="true" hidden><strong></strong><span></span><div></div></div>
 
-                    <div class="summary-total">
-                        <span class="summary-key" style="font-weight: 700; color: var(--text-secondary);">Toplam Tutar</span>
-                        <span class="summary-total-price" id="sumPrice">0,00 ₺</span>
-                    </div>
-                </div>
+    <aside class="booking-pay" aria-labelledby="ozetBaslik">
+        <h2 id="ozetBaslik">Özet ve ödeme</h2>
 
-                <button type="submit" id="submitPurchaseBtn" class="btn btn-emerald btn-block" style="padding: 0.85rem 1.2rem; font-size: 0.96rem;">
-                    Bileti Satın Al &amp; Ödemeyi Onayla &rarr;
-                </button>
-
-                <div id="clientHint" style="margin-top: 0.65rem; font-size: 0.78rem; color: var(--brand-amber); text-align: center;" class="hidden">
-                    Numaralı bölümde devam etmek için haritadan en az bir boş koltuk seçiniz.
-                </div>
+        {% if is_admin %}
+            <div class="form-group">
+                <label class="form-label" for="kullaniciSelect">Müşteri hesabı (yönetici)</label>
+                <select class="form-select" id="kullaniciSelect" name="kullanici_id">
+                    {% for c in customers %}
+                        <option value="{{ c.KullaniciID }}" {% if c.KullaniciID == selected_kullanici_id %}selected{% endif %}>{{ c.AdSoyad }} ({{ c.Eposta }})</option>
+                    {% endfor %}
+                </select>
             </div>
-        </aside>
+        {% endif %}
+
+        <div class="pay-block">
+            <div class="pay-block-head">
+                <h3>Biletleriniz</h3>
+                <button type="button" class="link-btn hidden" id="clearSeatsBtn">Temizle</button>
+            </div>
+            <div id="cartLines"></div>
+            <figure id="seatView" class="seat-view hidden">
+                <div></div>
+                <figcaption><strong></strong> Temsili çizimdir, salondaki gerçek görünüm farklı olabilir.</figcaption>
+            </figure>
+            <p id="cartEmpty" class="pay-empty">{% if selected_event.KalanKontenjan %}{% if selected_event and selected_event.SatisTipi == 'KONTENJAN' %}Bu etkinlik ayaktadır. Bölümün yanındaki + ile bilet sayısını seçin.{% else %}Salon planından yerinizi seçin. Koltuk 10 dakika boyunca size ayrılır.{% endif %}{% else %}Bu etkinliğin biletleri tükendi. <a href="{{ url_for('event_detail_view', etkinlik_id=selected_event_id) }}">Bekleme listesine gir</a>{% endif %}</p>
+        </div>
+
+        <div class="pay-block">
+            <h3>İndirim kodu</h3>
+            <div class="coupon-input-row">
+                <input type="text" id="kampanyaKoduInput" name="kampanya_kodu" value="{{ prefill_kod or '' }}"
+                       class="form-input" aria-label="İndirim kodu" autocomplete="off" style="text-transform: uppercase;">
+                <button type="button" class="btn btn-ghost btn-sm" id="applyCouponBtn">Uygula</button>
+                <button type="button" id="clearCouponBtn" class="btn btn-ghost btn-sm hidden" aria-label="İndirim kodunu kaldır">&times;</button>
+            </div>
+            <div id="couponFeedback" class="coupon-feedback hidden" role="status"></div>
+            {% if valid_campaigns %}
+                <div class="coupon-quick-chips">
+                    {% for c in valid_campaigns[:3] %}
+                        <button type="button" class="coupon-chip-btn" data-kod="{{ c.KampanyaKodu }}" title="{{ c.Baslik }}">{{ c.KampanyaKodu }} (%{{ c.IndirimYuzde }})</button>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </div>
+
+        <fieldset class="pay-block plain-fieldset" id="paymentPanel">
+            <legend>Ödeme yöntemi</legend>
+            <div class="pay-methods">
+                {% for deger in ['KREDI_KARTI', 'BANKA_KARTI', 'HAVALE'] %}
+                    <label><input type="radio" name="odeme_yontemi" value="{{ deger }}" {% if loop.first %}checked{% endif %}><span>{{ deger | payment_label }}</span></label>
+                {% endfor %}
+            </div>
+        </fieldset>
+
+        <div class="pay-block pay-totals">
+            <div><span>Bilet tutarı</span><span class="tabular" id="sumSubtotal">0,00 ₺</span></div>
+            <div id="sumDiscountRow" class="hidden"><span id="sumDiscountLabel">İndirim</span><span class="tabular" id="sumDiscountVal"></span></div>
+            <div class="pay-total"><span>Toplam</span><span class="tabular" id="sumPrice">0,00 ₺</span></div>
+            <p class="pay-note">Gördüğünüz fiyat son fiyattır, hizmet bedeli eklenmez.</p>
+        </div>
+
+        {% if current_user %}
+            <button type="submit" id="submitPurchaseBtn" class="btn btn-primary btn-block buy-action" disabled>Satın al</button>
+        {% else %}
+            <a href="{{ url_for('login_view', next=request.full_path) }}" id="loginToBuyLink" class="btn btn-primary btn-block buy-action">Giriş yap ve devam et</a>
+            <p class="buy-hint">Seçiminiz giriş yaptıktan sonra da korunur. Koltuk, giriş yapınca size ayrılır.</p>
+        {% endif %}
+        <p class="buy-hint">Bu bir okul projesidir. Gerçek ödeme alınmaz, kart bilgisi istenmez.</p>
+    </aside>
+
+    <div id="buyBar" class="buy-bar hidden">
+        <div>
+            <strong id="barTotal" class="tabular"></strong>
+            <span class="buy-bar-meta"><span id="barCount"></span><span class="hold-timer" data-hold-timer></span></span>
+        </div>
+        <button type="button" class="btn btn-primary" id="goToPaymentBtn">Devam et</button>
     </div>
 </form>
+{% endif %}
 
+{% if demo_mode and is_admin %}
 <details class="demo-details">
     <summary class="demo-summary">
-        <span>&#129514; Sunum Demo: SQL İş Kuralı &amp; Kısıtlama Testi (sp_BiletSatinAl Canlı Hata Yakalama)</span>
+        <span>Sunum Demo: SQL İş Kuralı &amp; Kısıtlama Testi (sp_BiletSatinAl Canlı Hata Yakalama)</span>
         <span class="badge badge-iptal">THROW 50003 / 50004 / 50005 / 50007</span>
     </summary>
     <div class="demo-body">
@@ -372,18 +214,18 @@
         </p>
 
         <label style="display: inline-flex; align-items: center; gap: 0.5rem; margin-top: 0.45rem; font-size: 0.83rem; color: #fde68a; cursor: pointer;">
-            <input type="checkbox" id="allowOccupiedClickToggle" onchange="toggleOccupiedSeatMode(this.checked)">
-            <span>Görsel haritadaki kırmızı <strong>DOLU</strong> koltukları da seçilebilir yap (Manuel Çakışma Testi Modu)</span>
+            <input type="checkbox" id="allowOccupiedClickToggle">
+            <span>Salon planındaki <strong>dolu</strong> koltukları da seçilebilir yap (Manuel Çakışma Testi Modu)</span>
         </label>
 
         <div class="demo-grid">
 
-            <form method="POST" action="{{ url_for('buy_ticket_view') }}" class="demo-card">
+            <form method="POST" action="{{ url_for('buy_ticket_view') }}" class="demo-card"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div>
                     <div class="demo-code">THROW 50007 • UX_Biletler_AktifKoltuk</div>
                     <div class="demo-title">Dolu Koltuk Satış Engeli</div>
                     <p class="demo-desc">
-                        Mor ve Ötesi Konseri &bull; A Blok Tribün için zaten aktif satılmış olan <strong>Sıra 1 - Koltuk 1 (KoltukID=1)</strong> koltuğunu tekrar satın almayı dener.
+                        Mor ve Ötesi Konseri &bull; A Blok Tribün için zaten aktif satılmış olan <strong>Sıra A, Koltuk 1 (KoltukID=1)</strong> koltuğunu tekrar satın almayı dener.
                     </p>
                 </div>
                 <input type="hidden" name="kullanici_id" value="{{ selected_kullanici_id }}">
@@ -396,7 +238,7 @@
                 </button>
             </form>
 
-            <form method="POST" action="{{ url_for('buy_ticket_view') }}" class="demo-card">
+            <form method="POST" action="{{ url_for('buy_ticket_view') }}" class="demo-card"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div>
                     <div class="demo-code">THROW 50004 • KoltukluMu = 1 Kuralı</div>
                     <div class="demo-title">Koltuksuz Numaralı Bilet Engeli</div>
@@ -414,7 +256,7 @@
                 </button>
             </form>
 
-            <form method="POST" action="{{ url_for('buy_ticket_view') }}" class="demo-card">
+            <form method="POST" action="{{ url_for('buy_ticket_view') }}" class="demo-card"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div>
                     <div class="demo-code">THROW 50005 • KoltukluMu = 0 Kuralı</div>
                     <div class="demo-title">Ayakta Bölüme Koltuk Engeli</div>
@@ -448,443 +290,612 @@
         </div>
     </div>
 </details>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
+{% if selected_event %}
 <script>
 (function () {
-    const kullaniciSelect = document.getElementById("kullaniciSelect");
-    const etkinlikSelect = document.getElementById("etkinlikSelect");
-    const bolumIdInput = document.getElementById("bolumIdInput");
-    const koltukIdInput = document.getElementById("koltukIdInput");
-    const koltukIdsInput = document.getElementById("koltukIdsInput");
-    const adetInput = document.getElementById("adetInput");
-    const sectionsContainer = document.getElementById("sectionsContainer");
-    const sectionCountLabel = document.getElementById("sectionCountLabel");
-    const seatedWrapper = document.getElementById("seatedSectionWrapper");
-    const quotaWrapper = document.getElementById("quotaSectionWrapper");
-    const seatRowsContainer = document.getElementById("seatRowsContainer");
-    const seatModeChip = document.getElementById("seatModeChip");
-    const selectedSeatCountBadge = document.getElementById("selectedSeatCountBadge");
-    const eventTypeBadge = document.getElementById("eventTypeBadge");
-    const submitBtn = document.getElementById("submitPurchaseBtn");
-    const clientHint = document.getElementById("clientHint");
-    const summaryCover = document.getElementById("summaryEventCover");
-    const timerBadge = document.getElementById("reservationTimerBadge");
-    const timerText = document.getElementById("reservationTimerText");
-    const wizStep2 = document.getElementById("wizStep2");
-    const wizStep3 = document.getElementById("wizStep3");
+    const LOGGED_IN = {{ 'true' if current_user else 'false' }};
+    const EVENT_ID = {{ selected_event_id }};
+    const MAX_ADET = {{ max_adet }};
+    const STATE_TEXT = { BOS: "boş", SENDE: "seçtiniz", TUTULUYOR: "başkası alıyor", SATILDI: "satıldı" };
+    const STATE_CLASS = { BOS: "is-free", SENDE: "is-mine", TUTULUYOR: "is-taken", SATILDI: "is-taken" };
 
-    let allowOccupiedSeatSelection = false;
-    let selectedSeats = [];
-    let activeDiscountPct = 0;
-    let activeCouponCode = "";
-    const couponInput = document.getElementById("kampanyaKoduInput");
-    const couponFeedback = document.getElementById("couponFeedback");
-    const clearCouponBtn = document.getElementById("clearCouponBtn");
-    const sumDiscountRow = document.getElementById("sumDiscountRow");
-    const sumDiscountLabel = document.getElementById("sumDiscountLabel");
-    const sumDiscountVal = document.getElementById("sumDiscountVal");
+    const byId = function (id) { return document.getElementById(id); };
+    const seatMessage = byId("seatMessage");
+    const submitBtn = byId("submitPurchaseBtn");
+    const loginLink = byId("loginToBuyLink");
+    const buyBar = byId("buyBar");
+    const couponInput = byId("kampanyaKoduInput");
+    const couponFeedback = byId("couponFeedback");
+    const clearCouponBtn = byId("clearCouponBtn");
 
-    window.pickQuickCoupon = function (code) {
-        if (!couponInput) return;
-        couponInput.value = code;
-        window.applyCouponCode();
-    };
+    // sections: plandaki bölümler. seats: "bölüm:koltuk" -> koltuk. selected: seçilen koltukların anahtarları.
+    const sections = new Map();
+    const seats = new Map();
+    const selected = new Set();
+    const forced = new Set();      // yönetici demosunda seçilen dolu koltuklar
+    let allowOccupied = false;
+    let deadline = 0;
+    let revision = 0;              // seçim değişince artar, o sırada yolda olan eski yanıt atlanır
+    let pending = 0;
+    let leaving = false;
+    let actionBelow = true;
+    let discountPct = 0;
+    let couponCode = "";
 
-    window.clearCouponCode = function () {
-        activeDiscountPct = 0;
-        activeCouponCode = "";
-        if (couponInput) couponInput.value = "";
-        if (couponFeedback) {
-            couponFeedback.className = "coupon-feedback hidden";
-            couponFeedback.textContent = "";
-        }
-        if (clearCouponBtn) clearCouponBtn.classList.add("hidden");
-        updateSummary();
-    };
-
-    window.applyCouponCode = async function () {
-        if (!couponInput) return;
-        const kod = (couponInput.value || "").trim().toUpperCase();
-        couponInput.value = kod;
-        if (!kod) {
-            window.clearCouponCode();
-            return;
-        }
-        const secCard = getActiveSectionCard();
-        const koltuklu = secCard && secCard.getAttribute("data-koltuklu") === "1";
-        const adet = koltuklu ? Math.max(1, selectedSeats.length) : Math.max(1, parseInt(adetInput.value || "1", 10) || 1);
-        try {
-            const resp = await fetch("/api/kampanya/dogrula?kod=" + encodeURIComponent(kod) + "&etkinlik_id=" + encodeURIComponent(etkinlikSelect.value) + "&adet=" + adet);
-            const data = await resp.json();
-            if (data.gecerli) {
-                activeDiscountPct = Number(data.indirim_yuzde || 0);
-                activeCouponCode = data.kod;
-                couponFeedback.className = "coupon-feedback ok";
-                couponFeedback.textContent = data.kod + " uygulandı (%" + activeDiscountPct + " indirim • " + data.baslik + ")";
-                if (clearCouponBtn) clearCouponBtn.classList.remove("hidden");
-            } else {
-                activeDiscountPct = 0;
-                activeCouponCode = "";
-                couponFeedback.className = "coupon-feedback err";
-                couponFeedback.textContent = data.hata || "Kod geçersiz.";
-                if (clearCouponBtn) clearCouponBtn.classList.add("hidden");
-            }
-        } catch (e) {
-            activeDiscountPct = 0;
-            activeCouponCode = "";
-            couponFeedback.className = "coupon-feedback err";
-            couponFeedback.textContent = "Kampanya doğrulanamadı.";
-        }
-        updateSummary();
-    };
-    let holdSeconds = 300;
-    let holdTimerHandle = null;
-
-    function updateWizardAndTimer(readyForPayment, showTimer) {
-        if (wizStep2 && wizStep3) {
-            wizStep2.classList.toggle("completed", readyForPayment);
-            wizStep2.classList.toggle("active", !readyForPayment);
-            wizStep3.classList.toggle("active", readyForPayment);
-        }
-        if (!timerBadge || !timerText) return;
-        if (showTimer) {
-            timerBadge.style.display = "inline-flex";
-            if (!holdTimerHandle) {
-                holdSeconds = 300;
-                timerText.textContent = "05:00";
-                holdTimerHandle = setInterval(function () {
-                    holdSeconds = Math.max(0, holdSeconds - 1);
-                    const m = String(Math.floor(holdSeconds / 60)).padStart(2, "0");
-                    const s = String(holdSeconds % 60).padStart(2, "0");
-                    timerText.textContent = m + ":" + s;
-                    if (holdSeconds === 0) {
-                        clearInterval(holdTimerHandle);
-                        holdTimerHandle = null;
-                    }
-                }, 1000);
-            }
-        } else {
-            timerBadge.style.display = "none";
-            if (holdTimerHandle) {
-                clearInterval(holdTimerHandle);
-                holdTimerHandle = null;
-            }
-        }
-    }
-
-    function formatMoneyTR(val) {
-        const num = Number(val || 0);
-        return num.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₺";
-    }
-
-    function getActiveSectionCard() {
-        return sectionsContainer.querySelector(".section-card.selected");
-    }
-
-    function syncSeatInputs() {
-        const ids = selectedSeats.map(function (s) { return s.id; });
-        koltukIdsInput.value = ids.join(",");
-        koltukIdInput.value = ids.length === 1 ? ids[0] : "";
-        if (selectedSeatCountBadge) {
-            selectedSeatCountBadge.textContent = ids.length + " koltuk seçili";
-        }
-    }
-
-    window.clearSelectedSeats = function () {
-        selectedSeats = [];
-        seatRowsContainer.querySelectorAll(".seat-tile.selected").forEach(function (el) {
-            el.classList.remove("selected");
+    document.querySelectorAll(".hall-section").forEach(function (el) {
+        sections.set(el.dataset.bolum, {
+            id: el.dataset.bolum, el: el, name: el.dataset.ad, price: Number(el.dataset.fiyat), left: Number(el.dataset.kalan),
+            input: el.querySelector(".qty-input"), leftText: el.querySelector("[data-kalan-yazi]"), freeText: el.querySelector("[data-bos-yazi]")
         });
-        syncSeatInputs();
-        updateSummary();
-    };
-
-    window.stepQuantity = function (delta) {
-        const cur = parseInt(adetInput.value || "1", 10) || 1;
-        adetInput.value = Math.max(1, Math.min(10, cur + delta));
-        clampQuantity();
-    };
-
-    window.setQuantity = function (val) {
-        adetInput.value = val;
-        clampQuantity();
-    };
-
-    window.clampQuantity = function () {
-        let v = parseInt(adetInput.value || "1", 10);
-        if (isNaN(v) || v < 1) v = 1;
-        if (v > 10) v = 10;
-        adetInput.value = v;
-        updateSummary();
-    };
-
-    window.toggleOccupiedSeatMode = function (enabled) {
-        allowOccupiedSeatSelection = Boolean(enabled);
-        updateSummary();
-    };
-
-    window.updateSummary = function () {
-        const custOpt = kullaniciSelect.options[kullaniciSelect.selectedIndex];
-        const evOpt = etkinlikSelect.options[etkinlikSelect.selectedIndex];
-        const secCard = getActiveSectionCard();
-        const paymentRadio = document.querySelector('input[name="odeme_yontemi"]:checked');
-
-        document.getElementById("sumCustomer").textContent = custOpt ? custOpt.getAttribute("data-name") : "-";
-        document.getElementById("sumEvent").textContent = evOpt ? evOpt.getAttribute("data-title") : "-";
-        document.getElementById("sumPayment").textContent = paymentRadio ? paymentRadio.value : "KREDI_KARTI";
-
-        if (!secCard) {
-            document.getElementById("sumSection").textContent = "-";
-            document.getElementById("sumSeat").textContent = "-";
-            document.getElementById("sumCount").textContent = "0 Adet";
-            document.getElementById("sumPrice").textContent = "0,00 ₺";
-            return;
-        }
-
-        const bolumAdi = secCard.getAttribute("data-bolum-adi");
-        const koltuklu = secCard.getAttribute("data-koltuklu") === "1";
-        const birimFiyat = Number(secCard.getAttribute("data-fiyat") || 0);
-
-        document.getElementById("sumSection").textContent = bolumAdi;
-
-        function renderTotalWithDiscount(rawSubtotal) {
-            if (activeDiscountPct > 0) {
-                const disc = Math.round(rawSubtotal * activeDiscountPct) / 100;
-                const finalPrice = Math.max(0, rawSubtotal - disc);
-                if (sumDiscountRow) sumDiscountRow.classList.remove("hidden");
-                if (sumDiscountLabel) sumDiscountLabel.textContent = "İndirim (" + activeCouponCode + " -%" + activeDiscountPct + ")";
-                if (sumDiscountVal) sumDiscountVal.textContent = "-" + formatMoneyTR(disc);
-                document.getElementById("sumPrice").textContent = formatMoneyTR(finalPrice);
-            } else {
-                if (sumDiscountRow) sumDiscountRow.classList.add("hidden");
-                document.getElementById("sumPrice").textContent = formatMoneyTR(rawSubtotal);
-            }
-        }
-
-        if (koltuklu) {
-            const count = selectedSeats.length;
-            document.getElementById("sumCount").textContent = (count || 0) + " Adet";
-            renderTotalWithDiscount(birimFiyat * (count || 1));
-
-            if (count > 0) {
-                const labels = selectedSeats.map(function (s) { return s.shortLabel + " (#" + s.id + ")"; });
-                document.getElementById("sumSeat").textContent = labels.join(", ");
-                clientHint.classList.add("hidden");
-                submitBtn.disabled = false;
-                submitBtn.style.opacity = "1";
-                submitBtn.textContent = count > 1
-                    ? (count + " Bileti Toplu Satın Al & Onayla →")
-                    : "Bileti Satın Al & Ödemeyi Onayla →";
-                updateWizardAndTimer(true, true);
-            } else {
-                document.getElementById("sumSeat").textContent = "Henüz koltuk seçilmedi";
-                clientHint.classList.remove("hidden");
-                submitBtn.disabled = !allowOccupiedSeatSelection;
-                submitBtn.style.opacity = allowOccupiedSeatSelection ? "1" : "0.65";
-                submitBtn.textContent = "Bileti Satın Al & Ödemeyi Onayla →";
-                updateWizardAndTimer(false, false);
-            }
-        } else {
-            const qty = Math.max(1, parseInt(adetInput.value || "1", 10) || 1);
-            document.getElementById("sumSeat").textContent = "Genel Giriş (Ayakta)";
-            document.getElementById("sumCount").textContent = qty + " Adet";
-            renderTotalWithDiscount(birimFiyat * qty);
-            clientHint.classList.add("hidden");
-            submitBtn.disabled = false;
-            submitBtn.style.opacity = "1";
-            submitBtn.textContent = qty > 1
-                ? (qty + " Adet Bileti Satın Al & Onayla →")
-                : "Bileti Satın Al & Ödemeyi Onayla →";
-            updateWizardAndTimer(true, false);
-        }
-    };
-
-    window.handleSeatClick = function (btn) {
-        const isBos = btn.getAttribute("data-bos") === "1";
-        if (!isBos && !allowOccupiedSeatSelection) {
-            return;
-        }
-        const id = btn.getAttribute("data-koltuk-id");
-        const shortLabel = btn.getAttribute("data-short") || ("K" + id);
-        const existingIdx = selectedSeats.findIndex(function (s) { return s.id === id; });
-
-        if (existingIdx !== -1) {
-            selectedSeats.splice(existingIdx, 1);
-            btn.classList.remove("selected");
-        } else {
-            selectedSeats.push({ id: id, shortLabel: shortLabel });
-            btn.classList.add("selected");
-        }
-
-        syncSeatInputs();
-        updateSummary();
-    };
-
-    function renderSeats(siralar) {
-        seatRowsContainer.innerHTML = "";
-        if (!siralar || siralar.length === 0) {
-            seatRowsContainer.innerHTML = '<div style="color: var(--text-muted); font-size: 0.85rem;">Bu bölüme tanımlı koltuk bulunamadı.</div>';
-            return;
-        }
-
-        siralar.forEach(function (row) {
-            const rowDiv = document.createElement("div");
-            rowDiv.className = "seat-row";
-
-            const labelDiv = document.createElement("div");
-            labelDiv.className = "row-label";
-            labelDiv.textContent = "Sıra " + row.sira_no;
-            rowDiv.appendChild(labelDiv);
-
-            row.koltuklar.forEach(function (seat) {
-                const btn = document.createElement("button");
-                btn.type = "button";
-                const bos = Boolean(seat.BosMu);
-                btn.className = "seat-tile " + (bos ? "free" : "occupied");
-                btn.setAttribute("data-koltuk-id", seat.KoltukID);
-                btn.setAttribute("data-short", "S" + seat.SiraNo + "-K" + seat.KoltukNo);
-                btn.setAttribute(
-                    "data-label",
-                    seat.BlokAd + " • Sıra " + seat.SiraNo + " • Koltuk " + seat.KoltukNo + (bos ? "" : " (DOLU)")
-                );
-                btn.setAttribute("data-bos", bos ? "1" : "0");
-                btn.title = seat.BlokAd + " • Sıra " + seat.SiraNo + " • Koltuk " + seat.KoltukNo + " • " + (bos ? "Boş" : "Dolu");
-                btn.onclick = function () { window.handleSeatClick(btn); };
-
-                const codeSpan = document.createElement("span");
-                codeSpan.className = "seat-code";
-                codeSpan.textContent = "S" + seat.SiraNo + "-K" + seat.KoltukNo;
-
-                const stateSpan = document.createElement("span");
-                stateSpan.className = "seat-state";
-                stateSpan.textContent = bos ? "BOŞ" : "DOLU";
-
-                btn.appendChild(codeSpan);
-                btn.appendChild(stateSpan);
-                rowDiv.appendChild(btn);
-            });
-
-            seatRowsContainer.appendChild(rowDiv);
-        });
-    }
-
-    async function loadSeatsForSection(etkinlikId, bolumId) {
-        seatRowsContainer.innerHTML = '<div style="color: var(--text-muted); font-size: 0.85rem;">Koltuk haritası yükleniyor...</div>';
-        try {
-            const resp = await fetch("/api/etkinlik/" + etkinlikId + "/bolum/" + bolumId + "/koltuklar");
-            if (!resp.ok) throw new Error("Koltuk verisi alınamadı");
-            const data = await resp.json();
-            renderSeats(data.siralar || []);
-        } catch (err) {
-            seatRowsContainer.innerHTML = '<div style="color: #fca5a5; font-size: 0.85rem;">Koltuk haritası yüklenirken hata oluştu.</div>';
-        }
-    }
-
-    window.selectSectionCard = function (cardEl) {
-        sectionsContainer.querySelectorAll(".section-card").forEach(function (c) {
-            c.classList.remove("selected");
-        });
-        cardEl.classList.add("selected");
-
-        const bolumId = cardEl.getAttribute("data-bolum-id");
-        const koltuklu = cardEl.getAttribute("data-koltuklu") === "1";
-        bolumIdInput.value = bolumId;
-        selectedSeats = [];
-        syncSeatInputs();
-        adetInput.value = 1;
-
-        if (koltuklu) {
-            seatedWrapper.classList.remove("hidden");
-            quotaWrapper.classList.add("hidden");
-            seatModeChip.className = "badge badge-numarali";
-            seatModeChip.textContent = "Çoklu Koltuk Seçimi";
-            loadSeatsForSection(etkinlikSelect.value, bolumId);
-        } else {
-            seatedWrapper.classList.add("hidden");
-            quotaWrapper.classList.remove("hidden");
-            seatModeChip.className = "badge badge-kontenjan";
-            seatModeChip.textContent = "Adetli Genel Giriş";
-        }
-
-        updateSummary();
-    };
-
-    etkinlikSelect.addEventListener("change", async function () {
-        const etkinlikId = etkinlikSelect.value;
-        const evOpt = etkinlikSelect.options[etkinlikSelect.selectedIndex];
-        const satisTipi = evOpt ? evOpt.getAttribute("data-type") : "KARMA";
-
-        if (eventTypeBadge) {
-            eventTypeBadge.textContent = satisTipi;
-            eventTypeBadge.className = "badge " + (
-                satisTipi === "KARMA" ? "badge-karma" :
-                satisTipi === "NUMARALI" ? "badge-numarali" : "badge-kontenjan"
-            );
-        }
-
-        sectionsContainer.innerHTML = '<div style="color: var(--text-muted); font-size: 0.85rem;">Bilet bölümleri yükleniyor...</div>';
-        selectedSeats = [];
-        syncSeatInputs();
-
-        try {
-            const resp = await fetch("/api/etkinlik/" + etkinlikId + "/bolumler");
-            if (!resp.ok) throw new Error("Bölümler alınamadı");
-            const data = await resp.json();
-            if (summaryCover && data.etkinlik && data.etkinlik.BgImageUrl) {
-                summaryCover.style.backgroundImage = "url('" + data.etkinlik.BgImageUrl + "')";
-            }
-            const bolumler = data.bolumler || [];
-            sectionCountLabel.textContent = bolumler.length + " bölüm listelendi";
-            sectionsContainer.innerHTML = "";
-
-            bolumler.forEach(function (s, idx) {
-                const btn = document.createElement("button");
-                btn.type = "button";
-                btn.className = "section-card" + (idx === 0 ? " selected" : "") + (s.KalanKontenjan <= 0 ? " sold-out" : "");
-                btn.setAttribute("data-bolum-id", s.BolumID);
-                btn.setAttribute("data-bolum-adi", s.BolumAdi);
-                btn.setAttribute("data-koltuklu", s.KoltukluMu ? "1" : "0");
-                btn.setAttribute("data-fiyat", s.BirimFiyat);
-                btn.setAttribute("data-kalan", s.KalanKontenjan);
-                btn.setAttribute("data-toplam", s.ToplamKontenjan);
-                btn.onclick = function () { window.selectSectionCard(btn); };
-
-                const badgeClass = s.KoltukluMu ? "badge-numarali" : "badge-kontenjan";
-                const badgeText = s.KoltukluMu ? "Numaralı Koltuk" : "Kontenjan / Ayakta";
-
-                btn.innerHTML =
-                    '<div class="section-card-head">' +
-                        '<span class="section-name"></span>' +
-                        '<span class="badge ' + badgeClass + '">' + badgeText + '</span>' +
-                    '</div>' +
-                    '<div class="section-price">' + formatMoneyTR(s.BirimFiyat) + '</div>' +
-                    '<div class="section-quota tabular">' +
-                        '<span>Kalan Kontenjan:</span>' +
-                        '<strong>' + s.KalanKontenjan + ' / ' + s.ToplamKontenjan + '</strong>' +
-                    '</div>';
-                btn.querySelector(".section-name").textContent = s.BolumAdi;
-                sectionsContainer.appendChild(btn);
-            });
-
-            const firstCard = sectionsContainer.querySelector(".section-card");
-            if (firstCard) {
-                window.selectSectionCard(firstCard);
-            } else {
-                bolumIdInput.value = "";
-                updateSummary();
-            }
-        } catch (err) {
-            sectionsContainer.innerHTML = '<div style="color: #fca5a5; font-size: 0.85rem;">Bölüm bilgileri alınırken hata oluştu.</div>';
-        }
+    });
+    document.querySelectorAll(".seat").forEach(function (el) {
+        const key = el.dataset.bolum + ":" + el.dataset.koltuk;
+        const seat = { key: key, id: el.dataset.koltuk, section: sections.get(el.dataset.bolum), el: el, state: el.dataset.durum, name: el.dataset.ad };
+        seats.set(key, seat);
+        el.addEventListener("click", function () { toggleSeat(seat); });
     });
 
-    kullaniciSelect.addEventListener("change", updateSummary);
-    updateSummary();
-    if (couponInput && couponInput.value.trim()) {
-        window.applyCouponCode();
+    function money(val) {
+        return Number(val || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₺";
     }
+    // keep: süre dolması gibi, kullanıcı ekrana bakmıyorken gelebilen uyarılar kendiliğinden kaybolmaz.
+    let sayTimer = 0;
+    function say(text, keep) {
+        clearTimeout(sayTimer);
+        seatMessage.textContent = text || "";
+        if (text && !keep) sayTimer = setTimeout(say, 7000);
+    }
+    function fullName(seat) { return seat.section.name + ", " + seat.name; }
+    function standingCount(s) { return s.input ? Number(s.input.value) || 0 : 0; }
+    function ticketCount() {
+        let n = selected.size;
+        sections.forEach(function (s) { n += standingCount(s); });
+        return n;
+    }
+
+    /* ---------- Salon planı ---------- */
+
+    function paintSeat(seat) {
+        const state = selected.has(seat.key) ? "SENDE" : seat.state;
+        const label = fullName(seat) + ", " + STATE_TEXT[state];
+        seat.el.className = "seat " + STATE_CLASS[state];
+        seat.el.setAttribute("aria-label", label);
+        seat.el.setAttribute("aria-pressed", String(state === "SENDE"));
+        seat.el.setAttribute("aria-disabled", String((state === "TUTULUYOR" || state === "SATILDI") && !allowOccupied));
+    }
+
+    // Sunucudan gelen durumları işler; seçimden düşen koltuk varsa kullanıcıya söyler.
+    function applyStates(list) {
+        let left = null;
+        const lost = [];
+        list.forEach(function (k) {
+            const seat = seats.get(k.BolumID + ":" + k.KoltukID);
+            if (!seat) return;
+            seat.state = k.Durum;
+            if (k.Durum === "SENDE") {
+                selected.add(seat.key);
+                left = Number(k.KalanSaniye);
+            } else if (selected.has(seat.key) && !forced.has(seat.key) && (LOGGED_IN || k.Durum !== "BOS")) {
+                selected.delete(seat.key);
+                lost.push(seat);
+            }
+            paintSeat(seat);
+        });
+        deadline = left === null ? 0 : Date.now() + left * 1000;
+        if (lost.length) {
+            const names = lost.map(fullName).join("; ");
+            const stillFree = lost.every(function (s) { return s.state === "BOS"; });
+            say(stillFree ? "Ayırma süresi doldu: " + names + ". Devam etmek için yeniden seçin."
+                          : names + " artık boş değil. Lütfen başka bir koltuk seçin.", true);
+        }
+    }
+
+    async function refresh() {
+        if (leaving || pending) return;
+        const rev = revision;
+        try {
+            const resp = await fetch("/api/etkinlik/" + EVENT_ID + "/koltuklar");
+            if (!resp.ok) return;
+            const data = await resp.json();
+            if (rev !== revision || leaving || pending) return;
+            applyStates(data.koltuklar);
+            data.bolumler.forEach(function (b) {
+                const s = sections.get(String(b.BolumID));
+                if (!s) return;
+                s.left = b.KalanKontenjan;
+                s.el.classList.toggle("is-soldout", s.left <= 0);
+                if (s.freeText) s.freeText.textContent = s.left > 0 ? s.left + " boş koltuk" : "Tükendi";
+                if (!s.input) return;
+                s.input.disabled = s.left <= 0;
+                s.leftText.textContent = s.left > 0 ? s.left + " bilet kaldı" : "Tükendi";
+                if (standingCount(s) > s.left) s.input.value = s.left;
+            });
+            update();
+        } catch (e) { /* bağlantı kısa süre koparsa bir sonraki turda yenilenir */ }
+    }
+
+    async function post(url, data) {
+        pending += 1;
+        try {
+            const resp = await fetch(url, {
+                method: "POST",
+                headers: { "X-Requested-With": "fetch", "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]').content },
+                body: new URLSearchParams(data)
+            });
+            return await resp.json();
+        } catch (e) {
+            return { ok: false, hata: "Bağlantı kurulamadı. Lütfen tekrar deneyin." };
+        } finally {
+            pending -= 1;
+        }
+    }
+
+    async function toggleSeat(seat) {
+        if (seat.busy || leaving) return;
+        say("");
+        if (selected.has(seat.key)) {
+            revision += 1;
+            selected.delete(seat.key);
+            const wasForced = forced.delete(seat.key);
+            if (!wasForced) seat.state = "BOS";
+            if (!selected.size) deadline = 0;
+            paintSeat(seat);
+            update();
+            if (LOGGED_IN && !wasForced) {
+                seat.busy = true;
+                await post("/api/koltuk/birak", { koltuk_id: seat.id });
+                seat.busy = false;
+            }
+            return;
+        }
+        const free = seat.state === "BOS";
+        if (!free && !allowOccupied) {
+            say(fullName(seat) + ": " + STATE_TEXT[seat.state] + ". Lütfen boş bir koltuk seçin.");
+            return;
+        }
+        if (ticketCount() >= MAX_ADET) {
+            say("Tek siparişte en fazla " + MAX_ADET + " bilet alabilirsiniz.");
+            return;
+        }
+        revision += 1;
+        selected.add(seat.key);
+        if (!free) forced.add(seat.key);
+        paintSeat(seat);
+        update();
+        if (!LOGGED_IN || !free) return;
+
+        seat.busy = true;
+        const data = await post("/api/koltuk/tut", { etkinlik_id: EVENT_ID, bolum_id: seat.section.id, koltuk_id: seat.id });
+        seat.busy = false;
+        revision += 1;
+        if (data.ok) {
+            seat.state = "SENDE";
+            deadline = Date.now() + data.kalan_saniye * 1000;
+        } else {
+            selected.delete(seat.key);
+            say(fullName(seat) + ": " + data.hata);
+        }
+        paintSeat(seat);
+        update();
+        if (!data.ok) refresh();
+    }
+
+    function setStanding(s, value) {
+        const others = ticketCount() - standingCount(s);
+        const max = Math.max(0, Math.min(MAX_ADET - others, s.left));
+        const wanted = Math.max(0, parseInt(value, 10) || 0);
+        say(wanted > max && s.left > max ? "Tek siparişte en fazla " + MAX_ADET + " bilet alabilirsiniz." : "");
+        s.input.value = Math.min(wanted, max);
+        update();
+    }
+    sections.forEach(function (s) {
+        if (!s.input) return;
+        s.input.addEventListener("change", function () { setStanding(s, s.input.value); });
+        s.el.querySelectorAll("[data-adim]").forEach(function (btn) {
+            btn.addEventListener("click", function () { setStanding(s, standingCount(s) + Number(btn.dataset.adim)); });
+        });
+    });
+
+    function releaseAll() {
+        const held = LOGGED_IN && Array.from(selected).some(function (key) { return !forced.has(key); });
+        revision += 1;
+        selected.clear();
+        forced.clear();
+        deadline = 0;
+        return held ? post("/api/koltuk/birak", {}) : Promise.resolve();
+    }
+    byId("clearSeatsBtn").addEventListener("click", async function () {
+        say("");
+        seats.forEach(function (seat) { if (seat.state === "SENDE") seat.state = "BOS"; });
+        sections.forEach(function (s) { if (s.input) s.input.value = 0; });
+        const done = releaseAll();
+        seats.forEach(paintSeat);
+        update();
+        await done;
+        refresh();
+    });
+
+    const demoToggle = byId("allowOccupiedClickToggle");
+    if (demoToggle) demoToggle.addEventListener("change", function () {
+        allowOccupied = demoToggle.checked;
+        seats.forEach(paintSeat);
+    });
+
+    /* ---------- Yan yana yer bulma ---------- */
+
+    // Her koltuğun plandaki yeri: kaçıncı sıra (sahneden sayılır) ve yatay konum (-1 sol, 0 orta, 1 sağ).
+    const seatRows = [];
+    document.querySelectorAll(".hall-plan").forEach(function (plan) {
+        const width = Number(plan.dataset.sutun);
+        plan.querySelectorAll(".hall-row").forEach(function (rowEl, i, all) {
+            const row = { index: i, total: all.length, depth: seatRows.length, seats: [] };
+            rowEl.querySelectorAll(".seat").forEach(function (el) {
+                const seat = seats.get(el.dataset.bolum + ":" + el.dataset.koltuk);
+                seat.x = Number(el.dataset.x);
+                seat.side = (seat.x + 1 - (width + 1) / 2) / (width / 2);
+                seat.row = row;
+                row.seats.push(seat);
+                row.section = seat.section;
+            });
+            seatRows.push(row);
+        });
+    });
+
+    function canTake(seat) { return seat && (seat.state === "BOS" || (seat.state === "SENDE" && !forced.has(seat.key))); }
+    function adjacent(a, b) { return a && b && b.x - a.x === 2; }   // aradaki koridor yan yanalığı bozar
+
+    // En iyi grup: ortaya ve ön-orta sıralara yakın, yanında tek başına boş koltuk bırakmayan.
+    function findTogether(section, count) {
+        let best = null;
+        seatRows.forEach(function (row) {
+            if (row.section !== section) return;
+            const s = row.seats;
+            for (let i = 0; i + count <= s.length; i += 1) {
+                const group = s.slice(i, i + count);
+                if (!group.every(function (seat, k) { return canTake(seat) && (k === 0 || adjacent(group[k - 1], seat)); })) continue;
+                const last = i + count - 1;
+                const lonelyLeft = adjacent(s[i - 1], s[i]) && canTake(s[i - 1]) && !(adjacent(s[i - 2], s[i - 1]) && canTake(s[i - 2]));
+                const lonelyRight = adjacent(s[last], s[last + 1]) && canTake(s[last + 1]) && !(adjacent(s[last + 1], s[last + 2]) && canTake(s[last + 2]));
+                const side = Math.abs(group[0].side + group[count - 1].side) / 2;
+                const score = side * 8 + Math.abs(row.index - row.total * 0.3) + (lonelyLeft ? 2 : 0) + (lonelyRight ? 2 : 0);
+                if (!best || score < best.score) best = { score: score, seats: group };
+            }
+        });
+        return best && best.seats;
+    }
+
+    const finderBtn = byId("finderBtn");
+    if (finderBtn) finderBtn.addEventListener("click", async function () {
+        const count = Number(byId("finderCount").value);
+        const wanted = byId("finderSection").value;
+        let standing = 0;
+        sections.forEach(function (s) { standing += standingCount(s); });
+        if (count + standing > MAX_ADET) { say("Tek siparişte en fazla " + MAX_ADET + " bilet alabilirsiniz."); return; }
+
+        const options = wanted ? [sections.get(wanted)]
+            : Array.from(sections.values()).filter(function (s) { return !s.input; }).sort(function (a, b) { return a.price - b.price; });
+        let found = null;
+        options.some(function (s) { found = s.left >= count && findTogether(s, count); return found; });
+        if (!found) {
+            say(count === 1 ? "Bu bölümde boş koltuk kalmadı." : "Yan yana " + count + " boş koltuk kalmadı. Kişi sayısını azaltın veya başka bölüm seçin.");
+            return;
+        }
+        finderBtn.disabled = true;
+        await releaseAll();
+        seats.forEach(function (seat) { if (seat.state === "SENDE") seat.state = "BOS"; paintSeat(seat); });
+        for (const seat of found) await toggleSeat(seat);
+        finderBtn.disabled = false;
+        if (selected.size < count) { say("Koltuklardan biri az önce alındı. Yeniden deneyin."); return; }
+        const nos = found.map(function (s) { return Number(s.name.split(" No ")[1]); }).sort(function (a, b) { return a - b; });
+        say(found[0].section.name + ", " + found[0].name.split(" No ")[0] + ", " + (count > 1 ? nos[0] + "–" + nos[count - 1] : nos[0]) + " numara seçildi. Plandan değiştirebilirsiniz.");
+        const plan = found[0].el.closest(".hall-plan");
+        const middle = (found[0].el.offsetLeft + found[count - 1].el.offsetLeft + found[0].el.offsetWidth) / 2;
+        plan.scrollLeft = middle - plan.offsetLeft - plan.clientWidth / 2;
+    });
+
+    /* ---------- Koltuktan sahne görünümü ---------- */
+
+    const frontStanding = Array.from(sections.values()).some(function (s) { return s.input && s.name.toLocaleLowerCase("tr-TR").startsWith("sahne önü"); });
+
+    function viewText(seat) {
+        const where = Math.abs(seat.side) < 0.3 ? "ortada" : seat.side < 0 ? "solda" : "sağda";
+        return "Sahneden " + (seat.row.depth + 1) + ". koltuk sırası, " + where + ".";
+    }
+    // Sahne, sıra geriledikçe küçülür; yandan bakınca yakın kenarı büyür ve merkezden kayar.
+    function viewSvg(seat) {
+        const W = 240, H = 128;
+        const depth = seat.row.depth + (frontStanding ? 3 : 0);
+        const k = 1 / (1 + depth * 0.09);
+        const cx = W / 2 - seat.side * 38 * Math.sqrt(k);
+        const half = 104 * k, floor = 60 + 34 * k, high = 74 * k;
+        const near = 0.24 * seat.side;
+        const xl = cx - half, xr = cx + half, tl = floor - high * (1 - near), tr = floor - high * (1 + near);
+        const deep = 13 * k, spread = 9 * k, man = 30 * k;
+        let out = '<rect width="240" height="128" fill="#0d0d10"/>';
+        out += '<path d="M' + xl + ' ' + floor + 'V' + tl + 'L' + xr + ' ' + tr + 'V' + floor + 'Z" fill="#33333d"/>';
+        [[0.2, "#b6cc2e"], [0.5, "#ffffff"], [0.8, "#b6cc2e"]].forEach(function (b) {
+            const x = xl + 2 * half * b[0], top = tl + (tr - tl) * b[0];
+            out += '<path d="M' + x + ' ' + top + 'L' + (x - 22 * k) + ' ' + floor + 'H' + (x + 22 * k) + 'Z" fill="' + b[1] + '" opacity="0.28"/>';
+        });
+        out += '<path d="M' + xl + ' ' + floor + 'H' + xr + 'L' + (xr + spread) + ' ' + (floor + deep) + 'H' + (xl - spread) + 'Z" fill="#6b6b78"/>';
+        [-0.45, 0, 0.45].forEach(function (p) {
+            const x = cx + half * p, y = floor + deep * 0.55;
+            out += '<circle cx="' + x + '" cy="' + (y - man * 0.86) + '" r="' + man * 0.13 + '" fill="#f4f4f5"/>'
+                 + '<path d="M' + (x - man * 0.15) + ' ' + y + 'v' + (-man * 0.68) + 'h' + man * 0.3 + 'v' + man * 0.68 + 'Z" fill="#f4f4f5"/>';
+        });
+        const heads = Math.min(depth, 4);
+        for (let i = heads; i >= 1; i -= 1) {
+            const r = 13 - i * 2, y = H + 4 - i * 7, gap = r * 2.5;
+            for (let x = (i % 2) * gap / 2 - gap; x < W + gap; x += gap) {
+                out += '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="#1d1d22" stroke="#0d0d10"/>';
+            }
+        }
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Koltuktan sahnenin temsili görünümü">' + out + '</svg>';
+    }
+    let viewed = null;
+    function paintView() {
+        const seat = Array.from(selected).map(function (key) { return seats.get(key); }).pop() || null;
+        if (seat === viewed) return;
+        viewed = seat;
+        const box = byId("seatView");
+        box.classList.toggle("hidden", !seat);
+        if (!seat) return;
+        box.children[0].innerHTML = viewSvg(seat);
+        box.querySelector("strong").textContent = viewText(seat);
+    }
+
+    /* ---------- Plan boyutu ve koltuk bilgisi ---------- */
+
+    const plans = Array.from(document.querySelectorAll(".hall-plan"));
+    const tip = byId("seatTip");
+    let cell = 32;                 // bir koltuğun piksel genişliği
+
+    function fitCell() {
+        return Math.min.apply(null, plans.map(function (p) { return (p.clientWidth - 48) / (Number(p.dataset.sutun) / 2); }));
+    }
+    function setCell(size) {
+        cell = Math.max(Math.min(14, fitCell()), Math.min(56, size));
+        plans.forEach(function (p) {
+            const middle = p.scrollWidth > p.clientWidth ? (p.scrollLeft + p.clientWidth / 2) / p.scrollWidth : 0.5;
+            p.style.setProperty("--koltuk", cell + "px");
+            p.classList.toggle("is-tiny", cell < 18);
+            p.scrollLeft = middle * p.scrollWidth - p.clientWidth / 2;
+        });
+    }
+    function hideTip() { tip.hidden = true; }
+    function showTip(el) {
+        const seat = seats.get(el.dataset.bolum + ":" + el.dataset.koltuk);
+        const state = selected.has(seat.key) ? "SENDE" : seat.state;
+        tip.children[0].textContent = seat.name.replace(" No ", " · Koltuk ");
+        tip.children[1].textContent = { BOS: "Boş", SENDE: "Seçtiniz", TUTULUYOR: "Başkası alıyor", SATILDI: "Dolu" }[state] + " · " + money(seat.section.price);
+        tip.children[2].innerHTML = viewSvg(seat);
+        tip.hidden = false;
+        const r = el.getBoundingClientRect();
+        const left = r.left + r.width / 2 - tip.offsetWidth / 2;
+        tip.style.left = Math.max(8, Math.min(document.documentElement.clientWidth - tip.offsetWidth - 8, left)) + "px";
+        tip.style.top = (r.top > tip.offsetHeight + 90 ? r.top - tip.offsetHeight - 6 : r.bottom + 6) + "px";
+    }
+    if (plans.length) {
+        // Telefonda koltuk parmakla seçilecek boyda kalır, plan yana kaydırılır.
+        const fit = fitCell();
+        setCell(fit >= 24 ? Math.min(fit, 36) : 34);
+        plans.forEach(function (p) { p.scrollLeft = (p.scrollWidth - p.clientWidth) / 2; });
+        document.querySelector(".hall-zoom").addEventListener("click", function (e) {
+            const btn = e.target.closest("[data-zoom]");
+            if (btn) setCell(btn.dataset.zoom === "0" ? Math.min(fitCell(), 36) : cell * (btn.dataset.zoom === "1" ? 1.25 : 0.8));
+        });
+        const hall = document.querySelector(".hall");
+        hall.addEventListener("pointerover", function (e) {
+            const el = e.target.closest(".seat");
+            if (el && e.pointerType === "mouse") showTip(el); else hideTip();
+        });
+        hall.addEventListener("pointerleave", hideTip);
+        hall.addEventListener("focusin", function (e) { if (e.target.matches(".seat:focus-visible")) showTip(e.target); });
+        hall.addEventListener("focusout", hideTip);
+        hall.addEventListener("click", hideTip);
+        window.addEventListener("scroll", hideTip, { passive: true, capture: true });
+    }
+
+    /* ---------- Özet ve süre ---------- */
+
+    function returnPath() {
+        const q = new URLSearchParams({ etkinlik_id: EVENT_ID });
+        if (selected.size) q.set("koltuk", Array.from(selected).join(","));
+        const adet = [];
+        sections.forEach(function (s) { if (standingCount(s)) adet.push(s.id + ":" + standingCount(s)); });
+        if (adet.length) q.set("adet", adet.join(","));
+        if (couponInput.value.trim()) q.set("kod", couponInput.value.trim().toUpperCase());
+        return "/satin-al?" + q;
+    }
+
+    function cartLine(s, chosen, count) {
+        const line = document.createElement("div");
+        line.className = "cart-line";
+        if (chosen.length) {
+            const chips = document.createElement("div");
+            chips.className = "cart-seats";
+            chosen.forEach(function (seat) {
+                const chip = document.createElement("button");
+                chip.type = "button";
+                chip.textContent = seat.name;
+                chip.title = "Koltuğu bırak";
+                chip.setAttribute("aria-label", fullName(seat) + ", koltuğu bırak");
+                chip.addEventListener("click", function () { toggleSeat(seat); });
+                chips.appendChild(chip);
+            });
+            line.appendChild(chips);
+        }
+        const row = document.createElement("div");
+        row.className = "cart-price";
+        const what = document.createElement("span");
+        what.textContent = count + " × " + money(s.price) + " (" + s.name + ")";
+        const sum = document.createElement("strong");
+        sum.className = "tabular";
+        sum.textContent = money(s.price * count);
+        row.append(what, sum);
+        line.appendChild(row);
+        return line;
+    }
+
+    let cartKey = null;
+    function update() {
+        const count = ticketCount();
+        const lines = [];
+        let subtotal = 0, discount = 0;
+        sections.forEach(function (s) {
+            const chosen = Array.from(selected).map(function (key) { return seats.get(key); }).filter(function (x) { return x.section === s; });
+            const n = chosen.length + standingCount(s);
+            if (!n) return;
+            subtotal += s.price * n;
+            discount += Math.round(s.price * discountPct) / 100 * n;   // sunucudaki gibi bilet başına yuvarlanır
+            lines.push([s, chosen, n]);
+        });
+        // Yalnızca sepet değişince yeniden çizilir, yoksa her yenilemede klavye odağı kaybolurdu.
+        const key = lines.map(function (l) { return l[0].id + "|" + l[1].map(function (x) { return x.key; }) + "|" + l[2]; }).join("/");
+        if (key !== cartKey) {
+            cartKey = key;
+            byId("cartLines").replaceChildren.apply(byId("cartLines"), lines.map(function (l) { return cartLine(l[0], l[1], l[2]); }));
+        }
+        const total = money(subtotal - discount);
+        byId("koltuklarInput").value = Array.from(selected).join(",");
+        byId("cartEmpty").classList.toggle("hidden", count > 0);
+        byId("clearSeatsBtn").classList.toggle("hidden", !count);
+        byId("sumSubtotal").textContent = money(subtotal);
+        byId("sumDiscountRow").classList.toggle("hidden", !(discount > 0));
+        byId("sumDiscountLabel").textContent = "İndirim (" + couponCode + ", %" + discountPct + ")";
+        byId("sumDiscountVal").textContent = "-" + money(discount);
+        byId("sumPrice").textContent = total;
+        if (submitBtn && !leaving) {
+            submitBtn.disabled = !count;
+            submitBtn.textContent = count ? count + " bileti al, " + total : "Satın al";
+        }
+        if (loginLink) loginLink.href = "/giris?next=" + encodeURIComponent(returnPath());
+        byId("barTotal").textContent = total;
+        byId("barCount").textContent = count + " bilet";
+        buyBar.classList.toggle("hidden", !(count && actionBelow));
+        paintView();
+        paintTimer();
+    }
+
+    function paintTimer() {
+        const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        byId("headTimer").classList.toggle("hidden", !deadline);
+        document.querySelectorAll("[data-hold-timer]").forEach(function (el) {
+            el.classList.toggle("ending", left <= 60);
+            el.textContent = deadline ? Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") : "";
+        });
+        return left;
+    }
+
+    byId("goToPaymentBtn").addEventListener("click", function () {
+        const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        document.querySelector(".booking-pay").scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+    });
+
+    /* ---------- İndirim kodu ---------- */
+
+    function setCoupon(pct, code, text, ok) {
+        discountPct = pct;
+        couponCode = code;
+        couponFeedback.className = "coupon-feedback " + (text ? (ok ? "ok" : "err") : "hidden");
+        couponFeedback.textContent = text;
+        clearCouponBtn.classList.toggle("hidden", !pct);
+        update();
+    }
+    function clearCoupon() { couponInput.value = ""; setCoupon(0, "", "", true); }
+
+    async function applyCoupon() {
+        const kod = couponInput.value.trim().toUpperCase();
+        couponInput.value = kod;
+        if (!kod) { clearCoupon(); return; }
+        try {
+            const q = new URLSearchParams({ kod: kod, etkinlik_id: EVENT_ID, adet: Math.max(1, ticketCount()) });
+            const data = await (await fetch("/api/kampanya/dogrula?" + q)).json();
+            if (data.gecerli) setCoupon(Number(data.indirim_yuzde), data.kod, data.baslik + " uygulandı: %" + data.indirim_yuzde + " indirim", true);
+            else setCoupon(0, "", data.hata || "Kod geçersiz.", false);
+        } catch (e) {
+            setCoupon(0, "", "Kod kontrol edilemedi. Lütfen tekrar deneyin.", false);
+        }
+    }
+    byId("applyCouponBtn").addEventListener("click", applyCoupon);
+    clearCouponBtn.addEventListener("click", clearCoupon);
+    couponInput.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); applyCoupon(); } });
+    document.querySelectorAll(".coupon-chip-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () { couponInput.value = btn.dataset.kod; applyCoupon(); });
+    });
+
+    /* ---------- Etkinlik değişimi ve gönderme ---------- */
+
+    byId("changeEventBtn").addEventListener("click", function (e) {
+        const hidden = byId("changeEventBox").classList.toggle("hidden");
+        e.currentTarget.setAttribute("aria-expanded", String(!hidden));
+        if (!hidden) byId("etkinlikSelect").focus();
+    });
+    byId("etkinlikSelect").addEventListener("change", async function (e) {
+        const id = e.target.value;
+        leaving = true;
+        await releaseAll();
+        window.location.href = "/satin-al?etkinlik_id=" + id;
+    });
+
+    byId("purchaseForm").addEventListener("submit", function (e) {
+        if (leaving || pending || !submitBtn || !ticketCount()) { e.preventDefault(); return; }
+        leaving = true;
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Biletiniz hazırlanıyor…";
+    });
+    // Tarayıcının geri tuşuyla dönülürse eski koltuk durumu gösterilmesin.
+    window.addEventListener("pageshow", function (e) { if (e.persisted) window.location.reload(); });
+
+    /* ---------- Açılış ---------- */
+
+    new IntersectionObserver(function (entries) {
+        const entry = entries[entries.length - 1];
+        actionBelow = !entry.isIntersecting && entry.boundingClientRect.top > 0;
+        update();
+    }).observe(submitBtn || loginLink);
+
+    setInterval(function () { if (deadline && paintTimer() <= 0 && !pending) { deadline = 0; refresh(); } }, 1000);
+    setInterval(function () { if (!document.hidden) refresh(); }, 4000);
+
+    (async function init() {
+        const params = new URLSearchParams(window.location.search);
+        sections.forEach(function (s) { if (s.input) s.input.value = 0; });
+        applyStates(Array.from(seats.values()).map(function (s) {
+            return { BolumID: s.section.id, KoltukID: s.id, Durum: s.state, KalanSaniye: s.el.dataset.kalanSaniye };
+        }));
+
+        (params.get("adet") || "").split(",").forEach(function (part) {
+            const s = sections.get(part.split(":")[0]);
+            if (s && s.input) setStanding(s, part.split(":")[1]);
+        });
+        // Etkinlik sayfasından belli bir bölümle gelindiyse o bölüm gösterilir.
+        const wanted = sections.get(params.get("bolum_id") || "") || (sections.size === 1 ? sections.values().next().value : null);
+        if (wanted && wanted.input && !ticketCount()) setStanding(wanted, 1);
+        if (wanted && params.has("bolum_id")) wanted.el.classList.add("is-wanted");
+        update();
+
+        // Giriş yapmadan önce seçilen koltuklar bağlantıyla geri gelir.
+        const lost = [];
+        for (const key of (params.get("koltuk") || "").split(",").slice(0, MAX_ADET)) {
+            const seat = seats.get(key);
+            if (!seat || selected.has(key)) continue;
+            if (seat.state === "BOS") await toggleSeat(seat);
+            if (!selected.has(key)) lost.push(fullName(seat));
+        }
+        if (lost.length) say(lost.join("; ") + " artık boş değil. Lütfen başka bir koltuk seçin.", true);
+        if (params.has("koltuk") || params.has("adet")) {
+            params.delete("koltuk");
+            params.delete("adet");
+            history.replaceState(null, "", "/satin-al?" + params);
+        }
+        if (couponInput.value.trim()) applyCoupon();
+    })();
 })();
 </script>
+{% endif %}
 {% endblock %}

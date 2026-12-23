@@ -1,104 +1,58 @@
 {% extends "base.html" %}
-{% block title %}Etkinlik Vitrini — EtkinlikBilet{% endblock %}
+{% block title %}Etkinlik Vitrini — BiletVerse{% endblock %}
 
 {% block content %}
-{% set featured_events = [] %}
-{% for e in events %}
-    {% if e.Durum == 'AKTIF' and featured_events|length < 5 %}
-        {% set _ = featured_events.append(e) %}
-    {% endif %}
-{% endfor %}
-
+{% from "_etkinlik_karti.html" import etkinlik_karti with context %}
 {% if featured_events %}
-<section class="hero-showcase" aria-label="Öne Çıkan Etkinlikler">
+<section class="hero-showcase" id="heroShowcase" aria-roledescription="dönen kapak" aria-label="Öne çıkan etkinlikler">
+    <div id="heroSlides">
     {% for f in featured_events %}
-        <div class="hero-slide {% if loop.first %}active{% endif %}" data-slide-idx="{{ loop.index0 }}">
+        <div class="hero-slide {% if loop.first %}active{% endif %}" role="group" aria-label="{{ loop.index }} / {{ featured_events|length }}">
             <div class="hero-slide-bg"
                  style="background-image: url('{{ url_for('static', filename=event_bg_image(f)) }}');"
                  aria-hidden="true"></div>
-            <div class="hero-slide-layout">
-                <div class="hero-slide-content">
-                    <div class="hero-eyebrow-pill">
-                        <span>&#9733; VİZYONDA &bull; {{ f.KategoriAd|upper }}</span>
-                    </div>
-                    <h1 class="hero-title">{{ f.EtkinlikAd }}</h1>
-                    <p class="hero-desc">
-                        <strong>{{ f.MekanAdi }} ({{ f.Sehir }})</strong> sahnesinde {{ f.BaslangicTarihi | tr_date }} tarihinde gerçekleşiyor.
-                        Kalan kontenjan: <strong>{{ f.KalanKontenjan }} / {{ f.ToplamKontenjan }}</strong> &bull;
-                        Biletler <strong>{{ f.MinFiyat | tr_money }} ₺</strong>'den başlayan fiyatlarla.
-                    </p>
-
-                    <div class="hero-actions">
-                        {% if (f.KalanKontenjan or 0) > 0 %}
-                            <a href="{{ url_for('buy_ticket_view', etkinlik_id=f.EtkinlikID) }}" class="btn btn-primary">
-                                Hemen Bilet Al &rarr;
-                            </a>
-                        {% else %}
-                            <a href="{{ url_for('buy_ticket_view', etkinlik_id=f.EtkinlikID) }}" class="btn btn-soldout">
-                                Tükendi (%100 Dolu)
-                            </a>
-                        {% endif %}
-                        <a href="{{ url_for('event_detail_view', etkinlik_id=f.EtkinlikID) }}" class="btn btn-outline-white">
-                            Etkinliği İncele
-                        </a>
-                    </div>
-
-                    <div class="hero-format-chips">
-                        <span class="hero-format-chip">{{ f.SatisTipi }} SATIŞ</span>
-                        <span class="hero-format-chip">ANINDA QR BİLET</span>
-                        <span class="hero-format-chip">KOLAY İADE</span>
-                        <span class="hero-format-chip">ORG: {{ f.OrganizatorAdSoyad|upper }}</span>
-                    </div>
-                </div>
-
-                <div class="hero-controls">
-                    <button type="button" class="hero-nav-btn" onclick="stepHeroSlide(-1)" aria-label="Önceki">&lsaquo;</button>
-                    <span class="hero-counter">{{ loop.index }} / {{ featured_events|length }}</span>
-                    <button type="button" class="hero-nav-btn" onclick="stepHeroSlide(1)" aria-label="Sonraki">&rsaquo;</button>
+            <div class="hero-slide-content">
+                <p class="hero-category">{{ f.KategoriAd }}</p>
+                <h2 class="hero-title">{{ f.EtkinlikAd }}</h2>
+                <p class="hero-desc">
+                    {{ f.BaslangicTarihi | tr_date }}<br>
+                    {{ f.MekanAdi }}, {{ f.Sehir }}<br>
+                    <strong>{{ f.MinFiyat | tr_money }} ₺</strong>{% if f.MaxFiyat != f.MinFiyat %} ve üzeri{% endif %}
+                </p>
+                <div class="hero-actions">
+                    <a href="{{ url_for('buy_ticket_view', etkinlik_id=f.EtkinlikID) }}" class="btn btn-primary">Bilet Al</a>
+                    <a href="{{ url_for('event_detail_view', etkinlik_id=f.EtkinlikID) }}" class="btn btn-outline-white">İncele</a>
                 </div>
             </div>
         </div>
     {% endfor %}
+    </div>
+    {% if featured_events|length > 1 %}
+    <div class="hero-progress" aria-hidden="true"><div id="heroProgress"></div></div>
+    {% endif %}
 </section>
 {% endif %}
 
-<section class="kpi-grid {% if not is_admin %}kpi-grid-3{% endif %}" aria-label="Sistem Genel Özeti">
-    <div class="kpi-card accent-indigo">
-        <div class="kpi-label">Aktif Etkinlik</div>
-        <div class="kpi-value">{{ stats.aktif_etkinlik }}</div>
-        <div class="kpi-meta">Satışa açık toplam organizasyon</div>
+{% if recommended %}
+<section class="for-you" aria-labelledby="sizeOzel">
+    <h2 id="sizeOzel" class="page-title">Size özel</h2>
+    <p class="form-hint">Biletlerinize, favorilerinize ve takip ettiklerinize göre seçildi.</p>
+    <div class="events-grid">
+        {% for r in recommended %}
+            {{ etkinlik_karti(r.etkinlik, ratings_by_event.get(r.etkinlik.EtkinlikID), false, baslik="h3", neden=r.neden) }}
+        {% endfor %}
     </div>
-
-    <div class="kpi-card accent-emerald">
-        <div class="kpi-label">Aktif Satılan Bilet</div>
-        <div class="kpi-value">{{ stats.satilan_bilet }}</div>
-        <div class="kpi-meta">Ortalama doluluk: %{{ "%.2f"|format(stats.ortalama_doluluk) }}</div>
-    </div>
-
-    <div class="kpi-card accent-amber">
-        <div class="kpi-label">İptal / İade Bilet</div>
-        <div class="kpi-value">{{ stats.iptal_bilet }}</div>
-        <div class="kpi-meta">Kontenjanı yeniden satışa açılan</div>
-    </div>
-
-    {% if is_admin %}
-        <div class="kpi-card accent-cyan">
-            <div class="kpi-label">Toplam Ciro (₺)</div>
-            <div class="kpi-value">{{ stats.toplam_ciro | tr_money }} ₺</div>
-            <div class="kpi-meta">Yalnızca yöneticiye görünür</div>
-        </div>
-    {% endif %}
 </section>
+{% endif %}
 
-<div class="page-header" style="margin-bottom: 1rem;">
-    <div>
-        <div class="page-eyebrow" style="color: var(--brand-lime-bright);">TÜM ETKİNLİKLER • CANLI KONTENJAN VİTRİNİ</div>
-        <h2 class="page-title" style="font-size: 1.5rem;">Vizyondaki &amp; Yaklaşan Etkinlikler</h2>
-    </div>
+<div class="page-header home-header">
+    <h1 class="page-title">Etkinlikler</h1>
     <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
-        <a href="{{ url_for('manage_events_view') }}" class="btn btn-ghost btn-sm">
-            + Yeni Etkinlik Ekle
-        </a>
+        {% if is_staff %}
+            <a href="{{ url_for('manage_events_view') }}" class="btn btn-ghost btn-sm">
+                + Yeni Etkinlik Ekle
+            </a>
+        {% endif %}
         {% if is_admin %}
             <a href="{{ url_for('report_view') }}" class="btn btn-ghost btn-sm">
                 Ciro Raporu &rarr;
@@ -108,12 +62,13 @@
 </div>
 
 {% if events %}
-<section class="showcase-toolbar" aria-label="Etkinlik Arama ve Filtreleme">
+<section class="showcase-toolbar home-toolbar" aria-label="Etkinlik Arama ve Filtreleme">
     <div class="toolbar-top">
         <div class="search-box-wrap">
-            <span class="search-icon">&#128269;</span>
+            <span class="search-icon">{{ ikon('ara') }}</span>
             <input type="search"
                    id="eventSearchInput"
+                   aria-label="Etkinliklerde ara"
                    class="form-input search-input"
                    placeholder="Etkinlik adı, mekan, şehir veya organizatör ara...">
         </div>
@@ -133,11 +88,25 @@
                 {% endfor %}
             </select>
 
-            <select id="typeFilterSelect" class="form-select form-select-sm" aria-label="Satış Tipi Filtresi">
-                <option value="">Tüm Satış Modelleri</option>
-                <option value="KARMA">KARMA (Hibrit)</option>
-                <option value="NUMARALI">NUMARALI (Koltuklu)</option>
-                <option value="KONTENJAN">KONTENJAN (Ayakta)</option>
+            <select id="dateFilterSelect" class="form-select form-select-sm" aria-label="Tarih filtresi">
+                <option value="">Tüm tarihler</option>
+                {% for t in date_options %}
+                    <option value="{{ t.deger }}">{{ t.ad }} ({{ t.adet }})</option>
+                {% endfor %}
+            </select>
+
+            <select id="priceFilterSelect" class="form-select form-select-sm" aria-label="Fiyat filtresi">
+                <option value="">Tüm fiyatlar</option>
+                {% for f in (750, 1000, 1500) %}
+                    <option value="{{ f }}">{{ f }} ₺ ve altı</option>
+                {% endfor %}
+            </select>
+
+            <select id="typeFilterSelect" class="form-select form-select-sm" aria-label="Oturma düzeni filtresi">
+                <option value="">Ayakta ve oturmalı</option>
+                <option value="KONTENJAN">Ayakta</option>
+                <option value="KARMA">Karışık</option>
+                <option value="NUMARALI">Oturmalı</option>
             </select>
 
             <button type="button" id="resetFiltersBtn" class="btn btn-ghost btn-sm">
@@ -148,169 +117,42 @@
 
     <div class="toolbar-bottom">
         <div class="filter-pills" id="statusFilterPills">
-            <button type="button" class="filter-pill active" data-status="">
+            <button type="button" class="filter-pill active" aria-pressed="true" data-status="">
                 Tümü ({{ status_counts.all }})
             </button>
-            <button type="button" class="filter-pill" data-status="SATISTA">
+            <button type="button" class="filter-pill" aria-pressed="false" data-status="SATISTA">
                 Satışta ({{ status_counts.satista }})
             </button>
-            <button type="button" class="filter-pill" data-status="TUKENDI">
+            <button type="button" class="filter-pill" aria-pressed="false" data-status="TUKENDI">
                 Tükendi ({{ status_counts.tukendi }})
             </button>
-            <button type="button" class="filter-pill" data-status="BITTI">
+            <button type="button" class="filter-pill" aria-pressed="false" data-status="BITTI">
                 Tamamlandı ({{ status_counts.bitti }})
             </button>
-            <button type="button" class="filter-pill" data-status="IPTAL">
+            <button type="button" class="filter-pill" aria-pressed="false" data-status="IPTAL">
                 İptal ({{ status_counts.iptal }})
             </button>
         </div>
 
-        <div class="mono" style="font-size: 0.78rem; color: var(--text-muted);" id="visibleCountLabel">
-            {{ events|length }} / {{ events|length }} etkinlik gösteriliyor
+        <div class="toolbar-sort">
+            <span id="visibleCountLabel" role="status">{{ events|length }} etkinlik</span>
+            <select id="sortSelect" class="form-select form-select-sm" aria-label="Sıralama">
+                <option value="">Tarihe göre</option>
+                <option value="ucuz">Önce ucuz</option>
+                <option value="puan">En yüksek puan</option>
+                <option value="satis">En çok satan</option>
+            </select>
         </div>
     </div>
 </section>
 
 <section class="events-grid" id="eventsGrid" aria-label="Etkinlik Listesi">
     {% for e in events %}
-        {% set satis_tipi = e.SatisTipi or 'KARMA' %}
-        {% set doluluk = e.DolulukOraniYuzde or 0 %}
-        {% set kalan = e.KalanKontenjan or 0 %}
-        {% if e.Durum == 'IPTAL' %}
-            {% set card_state = 'IPTAL' %}
-        {% elif e.Durum == 'BITTI' %}
-            {% set card_state = 'BITTI' %}
-        {% elif kalan <= 0 %}
-            {% set card_state = 'TUKENDI' %}
-        {% else %}
-            {% set card_state = 'SATISTA' %}
-        {% endif %}
-
-        <article class="event-card has-bg-photo {% if card_state != 'SATISTA' %}event-card-muted{% endif %}"
-                 data-status="{{ card_state }}"
-                 data-city="{{ e.Sehir }}"
-                 data-category="{{ e.KategoriAd }}"
-                 data-type="{{ satis_tipi }}"
-                 data-search="{{ (e.EtkinlikAd ~ ' ' ~ e.MekanAdi ~ ' ' ~ e.Sehir ~ ' ' ~ e.KategoriAd ~ ' ' ~ e.OrganizatorAdSoyad)|lower }}">
-            <div class="event-card-bg"
-                 style="background-image: url('{{ url_for('static', filename=event_bg_image(e)) }}');"
-                 aria-hidden="true"></div>
-            <div>
-                <div class="event-card-top">
-                    <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
-                        <span class="badge badge-category">{{ e.KategoriAd }}</span>
-                        {% set rev_info = ratings_by_event.get(e.EtkinlikID) %}
-                        {% if rev_info and rev_info.YorumSayisi > 0 %}
-                            <a href="{{ url_for('event_detail_view', etkinlik_id=e.EtkinlikID) }}#yorumlar"
-                               class="rating-pill-badge compact"
-                               title="{{ rev_info.YorumSayisi }} izleyici değerlendirmesi">
-                                <span>&#9733;</span>
-                                <strong>{{ "%.1f"|format(rev_info.OrtalamaPuan) }}</strong>
-                                <span style="opacity: 0.8;">({{ rev_info.YorumSayisi }})</span>
-                            </a>
-                        {% endif %}
-                    </div>
-                    <div style="display: flex; gap: 0.38rem; align-items: center; flex-wrap: wrap; justify-content: flex-end;">
-                        {% if card_state == 'SATISTA' %}
-                            <span class="badge badge-aktif">SATIŞTA</span>
-                        {% elif card_state == 'TUKENDI' %}
-                            <span class="badge badge-soldout">TÜKENDİ</span>
-                        {% elif card_state == 'BITTI' %}
-                            <span class="badge badge-neutral">TAMAMLANDI</span>
-                        {% else %}
-                            <span class="badge badge-iptal">İPTAL</span>
-                        {% endif %}
-
-                        {% if satis_tipi == 'KARMA' %}
-                            <span class="badge badge-karma" title="Hem numaralı koltuk hem kontenjanlı ayakta bölüm içerir">KARMA</span>
-                        {% elif satis_tipi == 'NUMARALI' %}
-                            <span class="badge badge-numarali" title="Fiziksel koltuk seçmeli satış">NUMARALI</span>
-                        {% else %}
-                            <span class="badge badge-kontenjan" title="Koltuksuz genel giriş kontenjan satışı">KONTENJAN</span>
-                        {% endif %}
-
-                        {% set is_fav = (e.EtkinlikID in favorite_ids) %}
-                        <button type="button"
-                                class="fav-heart-btn {% if is_fav %}active{% endif %}"
-                                onclick="toggleFavoriteAjax(this, {{ e.EtkinlikID }})"
-                                title="{% if is_fav %}Favorilerden Çıkar{% else %}Favorilere Ekle{% endif %}"
-                                aria-label="Favori">{% if is_fav %}&#9829;{% else %}&#9825;{% endif %}</button>
-                    </div>
-                </div>
-
-                <h2 class="event-title">{{ e.EtkinlikAd }}</h2>
-
-                <div class="event-meta-list">
-                    <div class="event-meta-item">
-                        <span class="meta-icon">&#128205;</span>
-                        <span><strong>{{ e.MekanAdi }}</strong> &bull; {{ e.Sehir }}</span>
-                    </div>
-                    <div class="event-meta-item">
-                        <span class="meta-icon">&#128197;</span>
-                        <span>{{ e.BaslangicTarihi | tr_date }}</span>
-                    </div>
-                    <div class="event-meta-item">
-                        <span class="meta-icon">&#127908;</span>
-                        <span>Organizatör: <strong>{{ e.OrganizatorAdSoyad }}</strong></span>
-                    </div>
-                </div>
-
-                <div class="progress-box">
-                    <div class="progress-header">
-                        <span>Doluluk Oranı</span>
-                        <strong class="tabular">%{{ "%.2f"|format(doluluk) }}</strong>
-                    </div>
-                    <div class="progress-track">
-                        <div class="progress-fill {% if doluluk >= 75 %}high{% elif doluluk == 0 %}zero{% endif %}"
-                             style="width: {{ [doluluk, 100]|min }}%;"></div>
-                    </div>
-                    <div class="progress-sub tabular">
-                        <span>Satılan: <strong>{{ e.SatilanBiletAdedi }} / {{ e.ToplamKontenjan }}</strong></span>
-                        <span>Kalan: <strong>{{ e.KalanKontenjan }}</strong> kontenjan</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="event-card-footer">
-                <div>
-                    <span class="price-label">Bilet Fiyat Aralığı</span>
-                    <span class="price-range">
-                        {% if e.MinFiyat == e.MaxFiyat %}
-                            {{ e.MinFiyat | tr_money }} ₺
-                        {% else %}
-                            {{ e.MinFiyat | tr_money }} – {{ e.MaxFiyat | tr_money }} ₺
-                        {% endif %}
-                    </span>
-                </div>
-
-                <div style="display: flex; gap: 0.45rem; align-items: center; flex-wrap: wrap;">
-                    <a href="{{ url_for('event_detail_view', etkinlik_id=e.EtkinlikID) }}" class="btn btn-outline-white btn-sm">
-                        İncele
-                    </a>
-                    {% if card_state == 'SATISTA' %}
-                        <a href="{{ url_for('buy_ticket_view', etkinlik_id=e.EtkinlikID) }}" class="btn btn-primary btn-sm">
-                            Hemen Bilet Al &rarr;
-                        </a>
-                    {% elif card_state == 'TUKENDI' %}
-                        <a href="{{ url_for('buy_ticket_view', etkinlik_id=e.EtkinlikID) }}"
-                           class="btn btn-soldout btn-sm"
-                           title="Koltuk/kontenjan haritasını incelemek veya THROW 50003 kuralını test etmek için açabilirsiniz">
-                            Tükendi (%100)
-                        </a>
-                    {% elif card_state == 'BITTI' %}
-                        <span class="btn btn-disabled btn-sm" aria-disabled="true">
-                            Sona Erdi
-                        </span>
-                    {% else %}
-                        <span class="btn btn-disabled btn-sm" aria-disabled="true">
-                            İptal Edildi
-                        </span>
-                    {% endif %}
-                </div>
-            </div>
-        </article>
+        {{ etkinlik_karti(e, ratings_by_event.get(e.EtkinlikID), e.EtkinlikID in favorite_ids) }}
     {% endfor %}
 </section>
+
+<p class="long-list-more"><button type="button" id="moreEventsBtn" class="btn btn-ghost hidden">Daha fazla göster</button></p>
 
 <div id="noFilterMatchState" class="panel empty-state hidden" style="margin-top: 1rem;">
     <p style="margin: 0 0 0.75rem;">Seçtiğiniz arama veya filtre kriterlerine uygun etkinlik bulunamadı.</p>
@@ -324,21 +166,47 @@
 </div>
 {% endif %}
 
+{% if stats %}
+<section class="home-stats" aria-labelledby="ozetBaslik">
+    <h2 id="ozetBaslik" class="panel-title">Satış özeti <span class="form-hint">Yalnızca organizatör ve yöneticiler görür.</span></h2>
+    <div class="kpi-grid {% if not is_admin %}kpi-grid-3{% endif %}">
+        <div class="kpi-card accent-indigo">
+            <div class="kpi-label">Aktif Etkinlik</div>
+            <div class="kpi-value">{{ stats.aktif_etkinlik }}</div>
+        </div>
+        <div class="kpi-card accent-emerald">
+            <div class="kpi-label">Satılan Bilet</div>
+            <div class="kpi-value">{{ stats.satilan_bilet }}</div>
+            <div class="kpi-meta">Ortalama doluluk: %{{ "%.2f"|format(stats.ortalama_doluluk) }}</div>
+        </div>
+        <div class="kpi-card accent-amber">
+            <div class="kpi-label">İptal Edilen Bilet</div>
+            <div class="kpi-value">{{ stats.iptal_bilet }}</div>
+        </div>
+        {% if is_admin %}
+        <div class="kpi-card accent-cyan">
+            <div class="kpi-label">Toplam Ciro</div>
+            <div class="kpi-value">{{ stats.toplam_ciro | tr_money }} ₺</div>
+            <div class="kpi-meta">Yalnızca yönetici görür</div>
+        </div>
+        {% endif %}
+    </div>
+</section>
+{% endif %}
+
 <section class="club-contrast-banner" aria-label="Dijital Bilet ve Üyelik Avantajları">
     <div>
-        <span class="club-contrast-eyebrow">ETKİNLİK BİLETVERSE CLUB</span>
-        <h2 class="club-contrast-title">Anında QR Dijital Bilet &amp; Atomik İade Güvencesi</h2>
+        <h2 class="club-contrast-title">QR kodlu bilet, kolay iade</h2>
         <p class="club-contrast-desc">
             Her satın alınan bilet anında size özel dijital QR koda dönüşür; planınız değiştiğinde tek tıkla kolayca iptal edip ücret iadenizi anında alabilirsiniz.
         </p>
     </div>
     <div class="club-contrast-actions">
-        <a href="{{ url_for('verify_ticket_view') }}" class="btn btn-dark-pill">
-            QR Bilet Doğrula
-        </a>
-        <a href="{{ url_for('login_view') }}" class="btn btn-outline-dark">
-            Üye Ol / Giriş Yap
-        </a>
+        {% if current_user %}
+        <a href="{{ url_for('my_tickets') }}" class="btn btn-outline-white">Biletlerim</a>
+        {% else %}
+        <a href="{{ url_for('login_view') }}" class="btn btn-outline-white">Giriş yap veya üye ol</a>
+        {% endif %}
     </div>
 </section>
 {% endblock %}
@@ -347,93 +215,104 @@
 <script>
 (function () {
     const slides = Array.from(document.querySelectorAll(".hero-slide"));
-    let currentSlide = 0;
-
-    function showSlide(idx) {
-        if (!slides.length) return;
-        currentSlide = (idx + slides.length) % slides.length;
-        slides.forEach(function (s, i) {
-            s.classList.toggle("active", i === currentSlide);
-        });
-    }
-
-    window.stepHeroSlide = function (delta) {
-        showSlide(currentSlide + delta);
-    };
-
     if (slides.length > 1) {
-        setInterval(function () {
-            showSlide(currentSlide + 1);
-        }, 7000);
+        const bar = document.getElementById("heroProgress");
+        let current = 0;
+
+        const show = function (idx) {
+            current = (idx + slides.length) % slides.length;
+            slides.forEach(function (s, i) { s.classList.toggle("active", i === current); });
+            bar.classList.remove("run");
+            void bar.offsetWidth;      // çizgi baştan başlasın
+            bar.classList.add("run");
+        };
+        // Süreyi çizginin kendisi tutar: çizgi dolunca geçilir, fare üstündeyken CSS çizgiyi dondurur.
+        // "Hareketi azalt" ayarı açıksa çizgi hiç çalışmaz, kapakta ilk etkinlik kalır.
+        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            bar.addEventListener("animationend", function () { show(current + 1); });
+            bar.classList.add("run");
+        }
     }
 
-    const searchInput = document.getElementById("eventSearchInput");
-    const citySelect = document.getElementById("cityFilterSelect");
-    const categorySelect = document.getElementById("categoryFilterSelect");
-    const typeSelect = document.getElementById("typeFilterSelect");
-    const resetBtn = document.getElementById("resetFiltersBtn");
-    const pillsWrap = document.getElementById("statusFilterPills");
     const grid = document.getElementById("eventsGrid");
-    const countLabel = document.getElementById("visibleCountLabel");
-    const emptyState = document.getElementById("noFilterMatchState");
-
     if (!grid) return;
 
+    // Her süzgecin adres çubuğundaki adı: bağlantı paylaşılınca veya geri dönülünce seçim korunur.
+    const byId = function (id) { return document.getElementById(id); };
+    const fields = {
+        ara: byId("eventSearchInput"), sehir: byId("cityFilterSelect"), kategori: byId("categoryFilterSelect"),
+        tarih: byId("dateFilterSelect"), fiyat: byId("priceFilterSelect"), duzen: byId("typeFilterSelect"), sirala: byId("sortSelect")
+    };
+    const pills = Array.from(document.querySelectorAll("#statusFilterPills .filter-pill"));
     const cards = Array.from(grid.querySelectorAll(".event-card"));
-    let activeStatus = "";
+    let status = "";
 
-    function applyFilters() {
-        const q = (searchInput.value || "").trim().toLocaleLowerCase("tr-TR");
-        const city = citySelect.value;
-        const cat = categorySelect.value;
-        const sType = typeSelect.value;
+    const sorters = {
+        ucuz: function (c) { return Number(c.dataset.price); },
+        puan: function (c) { return -Number(c.dataset.rating); },
+        satis: function (c) { return -Number(c.dataset.sold); }
+    };
+    // Satıştakiler her sıralamada önde kalır.
+    const group = { SATISTA: 0, TUKENDI: 1, BITTI: 2, IPTAL: 2 };
 
-        let visible = 0;
-        cards.forEach(function (card) {
-            const matchStatus = !activeStatus || card.getAttribute("data-status") === activeStatus;
-            const matchCity = !city || card.getAttribute("data-city") === city;
-            const matchCat = !cat || card.getAttribute("data-category") === cat;
-            const matchType = !sType || card.getAttribute("data-type") === sType;
-            const hay = (card.getAttribute("data-search") || "").toLocaleLowerCase("tr-TR");
-            const matchQuery = !q || hay.indexOf(q) !== -1;
-
-            if (matchStatus && matchCity && matchCat && matchType && matchQuery) {
-                card.classList.remove("hidden");
-                visible += 1;
-            } else {
-                card.classList.add("hidden");
-            }
+    function setStatus(value) {
+        status = value;
+        pills.forEach(function (b) {
+            b.classList.toggle("active", b.dataset.status === status);
+            b.setAttribute("aria-pressed", String(b.dataset.status === status));
         });
-
-        countLabel.textContent = visible + " / " + cards.length + " etkinlik gösteriliyor";
-        emptyState.classList.toggle("hidden", visible !== 0);
     }
 
-    searchInput.addEventListener("input", applyFilters);
-    citySelect.addEventListener("change", applyFilters);
-    categorySelect.addEventListener("change", applyFilters);
-    typeSelect.addEventListener("change", applyFilters);
+    function matches(c) {
+        const query = fields.ara.value.trim().toLocaleLowerCase("tr-TR");
+        const range = fields.tarih.value.split("_");
+        const d = c.dataset;
+        return (!status || d.status === status)
+            && (!fields.sehir.value || d.city === fields.sehir.value)
+            && (!fields.kategori.value || d.category === fields.kategori.value)
+            && (!fields.tarih.value || (d.date >= range[0] && d.date < range[1]))
+            && (!fields.fiyat.value || Number(d.price) <= Number(fields.fiyat.value))
+            && (!fields.duzen.value || d.type === fields.duzen.value)
+            && (!query || d.search.toLocaleLowerCase("tr-TR").includes(query));
+    }
+    const redraw = longList(byId("moreEventsBtn"), 24, function () { return Array.from(grid.children); }, matches);
 
-    pillsWrap.querySelectorAll(".filter-pill").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-            pillsWrap.querySelectorAll(".filter-pill").forEach(function (b) { b.classList.remove("active"); });
-            btn.classList.add("active");
-            activeStatus = btn.getAttribute("data-status") || "";
-            applyFilters();
-        });
-    });
+    function apply() {
+        const key = sorters[fields.sirala.value];
+        const order = key ? cards.slice().sort(function (a, b) { return group[a.dataset.status] - group[b.dataset.status] || key(a) - key(b); }) : cards;
+        grid.append.apply(grid, order);
+        const visible = redraw();
 
-    resetBtn.addEventListener("click", function () {
-        searchInput.value = "";
-        citySelect.value = "";
-        categorySelect.value = "";
-        typeSelect.value = "";
-        activeStatus = "";
-        pillsWrap.querySelectorAll(".filter-pill").forEach(function (b, idx) {
-            b.classList.toggle("active", idx === 0);
-        });
-        applyFilters();
+        byId("visibleCountLabel").textContent = visible + " etkinlik";
+        byId("noFilterMatchState").classList.toggle("hidden", visible !== 0);
+
+        const params = new URLSearchParams();
+        Object.keys(fields).forEach(function (name) { if (fields[name].value.trim()) params.set(name, fields[name].value.trim()); });
+        if (status) params.set("durum", status);
+        const anyFilter = params.toString();
+        byId("resetFiltersBtn").disabled = !anyFilter;
+        history.replaceState(null, "", location.pathname + (anyFilter ? "?" + anyFilter : ""));
+    }
+
+    function reset() {
+        Object.keys(fields).forEach(function (name) { fields[name].value = ""; });
+        setStatus("");
+        apply();
+    }
+
+    Object.keys(fields).forEach(function (name) {
+        fields[name].addEventListener(name === "ara" ? "input" : "change", apply);
     });
+    pills.forEach(function (b) { b.addEventListener("click", function () { setStatus(b.dataset.status); apply(); }); });
+    byId("resetFiltersBtn").addEventListener("click", reset);
+
+    const start = new URLSearchParams(location.search);
+    Object.keys(fields).forEach(function (name) {
+        fields[name].value = start.get(name) || "";
+        if (fields[name].selectedIndex === -1) fields[name].value = "";   // artık olmayan seçenek
+    });
+    setStatus(pills.some(function (b) { return b.dataset.status === start.get("durum"); }) ? start.get("durum") : "");
+    apply();
 })();
 </script>
 {% endblock %}

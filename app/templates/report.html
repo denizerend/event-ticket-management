@@ -7,18 +7,20 @@
         <div class="page-eyebrow">ANALİTİK RAPOR &amp; GÖRSEL GRAFİKLER</div>
         <h1 class="page-title">Organizatör Ciro &amp; Doluluk Raporu</h1>
         <p class="page-subtitle">
-            Tüm etkinliklerin canlı kontenjan, bilet satışı, doluluk oranı, kategori dağılımı ve net ciro özetini tek ekranda inceleyin.
+            {% if is_admin %}Tüm etkinliklerin{% else %}Kendi etkinliklerinizin{% endif %} canlı kontenjan, bilet satışı, doluluk oranı, kategori dağılımı ve net ciro özetini tek ekranda inceleyin.
         </p>
     </div>
     <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
         <a href="{{ url_for('report_csv_download') }}" class="btn btn-emerald">
-            &#128229; Excel / CSV İndir (.csv)
+            {{ ikon('indir') }} Excel / CSV İndir (.csv)
         </a>
         <a href="{{ url_for('index') }}" class="btn btn-ghost">
             &larr; Vitrine Dön
         </a>
     </div>
 </section>
+
+{% include "_yonetim_menu.html" %}
 
 <section class="kpi-grid" aria-label="Rapor Genel Toplamları">
     <div class="kpi-card accent-indigo">
@@ -46,17 +48,51 @@
     </div>
 </section>
 
+<section class="panel" id="satis" style="margin-bottom: 1.5rem;">
+    <h2 class="panel-title">
+        <span>{% if aylik %}Son 12 ayda{% else %}Son 30 günde{% endif %} bilet geliri (₺)</span>
+        <span class="filter-pills">
+            <a href="{{ url_for('report_view') }}#satis" class="filter-pill {% if aylik %}active{% endif %}">12 ay</a>
+            <a href="{{ url_for('report_view', donem='30g') }}#satis" class="filter-pill {% if not aylik %}active{% endif %}">30 gün</a>
+        </span>
+    </h2>
+    {% set en_yuksek = satis_grafigi | map(attribute='ciro') | max %}
+    {% if satis_grafigi | sum(attribute='adet') %}
+        <div class="column-chart" role="img" aria-label="Dönemlere göre bilet geliri. Değerler aşağıdaki tabloda.">
+            {% for d in satis_grafigi %}
+                <div class="column-slot" tabindex="0">
+                    <div class="column-tip"><strong>{{ d.ciro | tr_money }} ₺</strong>{{ d.adet }} bilet, {{ d.etiket }}</div>
+                    <div class="column-plot">
+                        {% if d.ciro == en_yuksek %}<span class="column-peak tabular">{{ d.ciro | tr_money }}</span>{% endif %}
+                        <div class="column-bar" style="height: {{ (d.ciro * 100 / en_yuksek) if en_yuksek else 0 }}%;"></div>
+                    </div>
+                    <span class="column-label {% if not aylik and loop.index0 % 5 %}thin{% endif %}">{{ d.kisa }}</span>
+                </div>
+            {% endfor %}
+        </div>
+        <details class="chart-table">
+            <summary>Tablo olarak göster</summary>
+            <table class="data-table">
+                <thead><tr><th>Dönem</th><th>Bilet</th><th>Gelir</th></tr></thead>
+                <tbody>{% for d in satis_grafigi if d.adet %}<tr><td>{{ d.etiket }}</td><td class="tabular">{{ d.adet }}</td><td class="tabular">{{ d.ciro | tr_money }} ₺</td></tr>{% endfor %}</tbody>
+            </table>
+        </details>
+    {% else %}
+        <div class="empty-state"><p>Bu dönemde satış yok.</p></div>
+    {% endif %}
+</section>
+
 {% if rows %}
 <section class="charts-grid" aria-label="Görsel Analitik Grafikleri">
     <div class="panel">
         <h2 class="panel-title">
-            <span>Etkinlik Bazlı Net Ciro Karşılaştırması</span>
-            <span class="badge badge-numarali">Top Ciro Sıralı</span>
+            <span>En çok ciro yapan etkinlikler</span>
+            {% if rows|length > 10 %}<span class="badge badge-numarali">İlk 10</span>{% endif %}
         </h2>
 
         <div class="chart-bars">
             {% set max_ciro = totals.max_ciro if totals.max_ciro > 0 else 1 %}
-            {% for r in rows %}
+            {% for r in rows[:10] %}
                 {% set ciro = r.ToplamCiro or 0 %}
                 {% set pct = (ciro * 100.0 / max_ciro) if max_ciro > 0 else 0 %}
                 <div class="chart-bar-item">
@@ -143,7 +179,7 @@
                     <th>Etkinlik &amp; Kategori</th>
                     <th>Mekan (Şehir)</th>
                     <th>Organizatör</th>
-                    <th>Satış Tipi</th>
+                    <th>Oturma düzeni</th>
                     <th>Toplam</th>
                     <th>Kalan</th>
                     <th>Satılan</th>
@@ -152,7 +188,7 @@
                     <th>Toplam Ciro (₺)</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody id="reportRows">
                 {% for r in rows %}
                     {% set doluluk = r.DolulukOraniYuzde or 0 %}
                     {% set zero_sale = (r.SatilanBiletAdedi == 0) %}
@@ -187,13 +223,7 @@
                         <td style="font-weight: 600;">{{ r.OrganizatorAdSoyad }}</td>
 
                         <td>
-                            {% if r.SatisTipi == 'KARMA' %}
-                                <span class="badge badge-karma">KARMA</span>
-                            {% elif r.SatisTipi == 'NUMARALI' %}
-                                <span class="badge badge-numarali">NUMARALI</span>
-                            {% else %}
-                                <span class="badge badge-kontenjan">KONTENJAN</span>
-                            {% endif %}
+                            <span class="badge badge-karma">{{ r.SatisTipi | sale_label }}</span>
                         </td>
 
                         <td class="tabular" style="font-weight: 700;">{{ r.ToplamKontenjan }}</td>
@@ -223,10 +253,22 @@
             </tbody>
         </table>
     </div>
+    <p class="long-list-more"><button type="button" id="reportMore" class="btn btn-ghost hidden">Daha fazla göster</button></p>
     {% else %}
     <div class="empty-state">
         <p>Rapor görünümünde kayıt bulunamadı.</p>
     </div>
     {% endif %}
 </section>
+{% endblock %}
+
+{% block scripts %}
+{% if rows %}
+<script>
+(function () {
+    const rows = Array.from(document.getElementById("reportRows").rows);
+    longList(document.getElementById("reportMore"), 25, function () { return rows; }, function () { return true; })();
+})();
+</script>
+{% endif %}
 {% endblock %}

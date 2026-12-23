@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% block title %}Kampanyalar &amp; İndirim Kodları — EtkinlikBilet{% endblock %}
+{% block title %}Kampanyalar &amp; İndirim Kodları — BiletVerse{% endblock %}
 
 {% block content %}
 <section class="page-header">
     <div>
-        <div class="page-eyebrow" style="color: var(--brand-lime-bright);">FIRSATLAR &amp; İNDİRİM KODLARI</div>
+        <div class="page-eyebrow">FIRSATLAR &amp; İNDİRİM KODLARI</div>
         <h1 class="page-title">Kampanyalar</h1>
         <p class="page-subtitle">
             Bilet alırken kullanabileceğiniz aktif indirim kodlarını kopyalayın veya tek tıkla doğrudan bilet ekranında uygulayın.
@@ -60,7 +60,8 @@
                 <span class="mono campaign-code-text">{{ c.KampanyaKodu }}</span>
                 <button type="button"
                         class="btn btn-ghost btn-sm"
-                        onclick="copyCampaignCode('{{ c.KampanyaKodu }}', this)">
+                        data-kod="{{ c.KampanyaKodu }}"
+                        onclick="copyCampaignCode(this.dataset.kod, this)">
                     Kopyala
                 </button>
             </div>
@@ -75,8 +76,8 @@
                     <span class="btn btn-disabled btn-sm" style="flex: 1;">Kullanıma Kapalı</span>
                 {% endif %}
 
-                {% if can_manage %}
-                    <form method="POST" action="{{ url_for('toggle_campaign_action', kampanya_id=c.KampanyaID) }}">
+                {% if is_admin or c.EtkinlikID in own_event_ids %}
+                    <form method="POST" action="{{ url_for('toggle_campaign_action', kampanya_id=c.KampanyaID) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="btn btn-ghost btn-sm">
                             {% if c.AktifMi %}Pasife Al{% else %}Aktifleştir{% endif %}
                         </button>
@@ -87,51 +88,51 @@
     {% endfor %}
 </section>
 
-{% if can_manage %}
+{% if can_manage and (is_admin or events) %}
 <section class="panel" style="margin-top: 2rem;">
     <h2 class="panel-title">
         <span>+ Yeni Kampanya / İndirim Kodu Oluştur</span>
         <span class="badge badge-karma">Organizatör / Yönetici</span>
     </h2>
 
-    <form method="POST" action="{{ url_for('create_campaign_action') }}">
+    <form method="POST" action="{{ url_for('create_campaign_action') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-grid-2">
             <div class="form-group">
-                <label class="form-label">Kampanya Kodu</label>
-                <input type="text" name="kampanya_kodu" class="form-input mono" maxlength="30" placeholder="Örn: BAHAR20" required>
+                <label class="form-label" for="kmp_kampanya_kodu">Kampanya Kodu</label>
+                <input type="text" id="kmp_kampanya_kodu" name="kampanya_kodu" class="form-input mono" maxlength="30" pattern="[A-Za-z0-9_\-]+" title="Harf, rakam, tire ve alt çizgi" placeholder="Örn: BAHAR20" required>
             </div>
             <div class="form-group">
-                <label class="form-label">Kampanya Başlığı</label>
-                <input type="text" name="baslik" class="form-input" maxlength="100" placeholder="Örn: Bahar Konserleri %20 İndirim" required>
+                <label class="form-label" for="kmp_baslik">Kampanya Başlığı</label>
+                <input type="text" id="kmp_baslik" name="baslik" class="form-input" maxlength="100" placeholder="Örn: Bahar Konserleri %20 İndirim" required>
             </div>
             <div class="form-group">
-                <label class="form-label">İndirim Oranı (%1 – %90)</label>
-                <input type="number" name="indirim_yuzde" class="form-input tabular" min="1" max="90" value="15" required>
+                <label class="form-label" for="kmp_indirim_yuzde">İndirim Oranı (%1 – %90)</label>
+                <input type="number" id="kmp_indirim_yuzde" name="indirim_yuzde" class="form-input tabular" min="1" max="90" value="15" required>
             </div>
             <div class="form-group">
-                <label class="form-label">Kullanım Limiti (Adet)</label>
-                <input type="number" name="kullanim_limiti" class="form-input tabular" min="1" value="50" required>
+                <label class="form-label" for="kmp_kullanim_limiti">Kullanım Limiti (Adet)</label>
+                <input type="number" id="kmp_kullanim_limiti" name="kullanim_limiti" class="form-input tabular" min="1" value="50" required>
             </div>
             <div class="form-group">
-                <label class="form-label">Geçerli Etkinlik (İsteğe Bağlı)</label>
-                <select name="etkinlik_id" class="form-select">
-                    <option value="">Tüm Etkinliklerde Geçerli</option>
+                <label class="form-label" for="kmp_etkinlik_id">Geçerli Etkinlik (İsteğe Bağlı)</label>
+                <select id="kmp_etkinlik_id" name="etkinlik_id" class="form-select">
+                    {% if is_admin %}<option value="">Tüm Etkinliklerde Geçerli</option>{% endif %}
                     {% for ev in events %}
                         <option value="{{ ev.EtkinlikID }}">{{ ev.EtkinlikAd }} ({{ ev.Sehir }})</option>
                     {% endfor %}
                 </select>
             </div>
             <div class="form-group">
-                <label class="form-label">Açıklama</label>
-                <input type="text" name="aciklama" class="form-input" maxlength="300" placeholder="Kısa kampanya açıklaması...">
+                <label class="form-label" for="kmp_aciklama">Açıklama</label>
+                <input type="text" id="kmp_aciklama" name="aciklama" class="form-input" maxlength="300" placeholder="Kısa kampanya açıklaması...">
             </div>
             <div class="form-group">
-                <label class="form-label">Başlangıç Tarihi</label>
-                <input type="datetime-local" name="baslangic_tarihi" class="form-input" value="2026-12-22T00:00" required>
+                <label class="form-label" for="kmp_baslangic_tarihi">Başlangıç Tarihi</label>
+                <input type="datetime-local" id="kmp_baslangic_tarihi" name="baslangic_tarihi" class="form-input" value="{{ varsayilan_bas }}" required>
             </div>
             <div class="form-group">
-                <label class="form-label">Bitiş Tarihi</label>
-                <input type="datetime-local" name="bitis_tarihi" class="form-input" value="2027-02-01T23:59" required>
+                <label class="form-label" for="kmp_bitis_tarihi">Bitiş Tarihi</label>
+                <input type="datetime-local" id="kmp_bitis_tarihi" name="bitis_tarihi" class="form-input" value="{{ varsayilan_bit }}" required>
             </div>
         </div>
 

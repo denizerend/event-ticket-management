@@ -1,6 +1,9 @@
-USE EtkinlikBiletDB;
+USE EtkinlikDB;
 SET QUOTED_IDENTIFIER ON;
 SET NOCOUNT ON;
+
+/* Etkinlik tarihleri kurulum gününe göre hesaplanır; böylece örnek etkinlikler her zaman ileri tarihlidir. */
+DECLARE @Bugun DATETIME2 = CAST(CAST(SYSDATETIME() AS DATE) AS DATETIME2);
 
 INSERT INTO dbo.Roller (RolAdi)
 VALUES
@@ -14,7 +17,7 @@ VALUES
     (N'Zeynep Demir',  'zeynep.demir@kultursanat.com.tr',    N'05321001002', N'2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824', 2),
     (N'Burak Öztürk',  'burak.ozturk@sahneorg.com.tr',       N'05321001003', N'486ea46224d1bb4fb680f34f7c9ad96a8f24ec88be73ea8e5a6c65260e9cb8a7', 2),
     (N'Ayşe Çelik',    'ayse.celik@eposta.com.tr',           N'05352002001', N'9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08', 3),
-    (N'Mehmet Arslan', 'mehmet.arslan@eposta.com.tr',        N'05352002002', N'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 3),
+    (N'Mehmet Arslan', 'mehmet.arslan@eposta.com.tr',        N'05352002002', N'085f61772fbab093762c69d8c9140029e568b01854ccd169dfbb7528744f9187', 3),
     (N'Elif Şahin',    'elif.sahin@eposta.com.tr',           N'05352002003', N'5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8', 3),
     (N'Caner Aydın',   'caner.aydin@eposta.com.tr',          N'05352002004', N'6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b', 3),
     (N'Selin Karaca',  'selin.karaca@egeorganizasyon.com.tr',N'05321001004', N'd4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35', 2),
@@ -66,16 +69,16 @@ VALUES
 INSERT INTO dbo.Etkinlikler
     (EtkinlikAd, KategoriID, MekanID, OrganizatorID, BaslangicTarihi, BitisTarihi, SatisTipi, Durum)
 VALUES
-    (N'Mor ve Ötesi Senfonik Konser',  1, 1, 2, '2026-07-18 21:00:00', '2026-07-18 23:45:00', N'KARMA',     N'AKTIF'),
-    (N'Hamlet Tiyatro Gösterisi',      2, 1, 2, '2026-08-05 20:30:00', '2026-08-05 23:00:00', N'NUMARALI',  N'AKTIF'),
-    (N'İstanbul Yaz Müzik Festivali',  3, 2, 3, '2026-08-22 15:00:00', '2026-08-22 23:59:00', N'KONTENJAN', N'AKTIF'),
-    (N'Cem Yılmaz Stand-Up Özel',      4, 3, 3, '2026-09-12 21:00:00', '2026-09-12 23:15:00', N'NUMARALI',  N'AKTIF'),
-    (N'Yapay Zeka ve Ağ Zirvesi',      5, 3, 2, '2026-10-03 09:30:00', '2026-10-03 17:30:00', N'NUMARALI',  N'AKTIF'),
-    (N'Tarkan İzmir Açıkhava Konseri', 1, 4, 8, '2026-09-19 21:00:00', '2026-09-19 23:50:00', N'KARMA',     N'AKTIF'),
-    (N'Kuğu Gölü Bale ve Senfoni',     6, 6, 8, '2026-09-26 20:30:00', '2026-09-26 23:00:00', N'NUMARALI',  N'AKTIF'),
-    (N'Bursa Gençlik Rock Festivali',  3, 5, 9, '2026-10-10 17:00:00', '2026-10-10 23:30:00', N'KARMA',     N'AKTIF'),
+    (N'Mor ve Ötesi Senfonik Konser',  1, 1, 2, DATEADD(MINUTE, 1260, DATEADD(DAY, 25, @Bugun)), DATEADD(MINUTE, 1425, DATEADD(DAY, 25, @Bugun)), N'KARMA',     N'AKTIF'),
+    (N'Hamlet Tiyatro Gösterisi',      2, 1, 2, DATEADD(MINUTE, 1230, DATEADD(DAY, 43, @Bugun)), DATEADD(MINUTE, 1380, DATEADD(DAY, 43, @Bugun)), N'NUMARALI',  N'AKTIF'),
+    (N'İstanbul Yaz Müzik Festivali',  3, 2, 3, DATEADD(MINUTE, 900, DATEADD(DAY, 60, @Bugun)), DATEADD(MINUTE, 1439, DATEADD(DAY, 60, @Bugun)), N'KONTENJAN', N'AKTIF'),
+    (N'Cem Yılmaz Stand-Up Özel',      4, 3, 3, DATEADD(MINUTE, 1260, DATEADD(DAY, 81, @Bugun)), DATEADD(MINUTE, 1395, DATEADD(DAY, 81, @Bugun)), N'NUMARALI',  N'AKTIF'),
+    (N'Yapay Zeka ve Ağ Zirvesi',      5, 3, 2, DATEADD(MINUTE, 570, DATEADD(DAY, 102, @Bugun)), DATEADD(MINUTE, 1050, DATEADD(DAY, 102, @Bugun)), N'NUMARALI',  N'AKTIF'),
+    (N'Tarkan İzmir Açıkhava Konseri', 1, 4, 8, DATEADD(MINUTE, 1260, DATEADD(DAY, 88, @Bugun)), DATEADD(MINUTE, 1430, DATEADD(DAY, 88, @Bugun)), N'KARMA',     N'AKTIF'),
+    (N'Kuğu Gölü Bale ve Senfoni',     6, 6, 8, DATEADD(MINUTE, 1230, DATEADD(DAY, 95, @Bugun)), DATEADD(MINUTE, 1380, DATEADD(DAY, 95, @Bugun)), N'NUMARALI',  N'AKTIF'),
+    (N'Bursa Gençlik Rock Festivali',  3, 5, 9, DATEADD(MINUTE, 1020, DATEADD(DAY, 109, @Bugun)), DATEADD(MINUTE, 1410, DATEADD(DAY, 109, @Bugun)), N'KARMA',     N'AKTIF'),
     (N'Valorant Türkiye Büyük Finali', 7, 3, 9, '2026-05-15 14:00:00', '2026-05-15 21:00:00', N'NUMARALI',  N'BITTI'),
-    (N'Kış Caz Akşamları Özel',        1, 5, 8, '2026-11-14 20:00:00', '2026-11-14 22:30:00', N'KONTENJAN', N'IPTAL');
+    (N'Kış Caz Akşamları Özel',        1, 5, 8, DATEADD(MINUTE, 1200, DATEADD(DAY, 144, @Bugun)), DATEADD(MINUTE, 1350, DATEADD(DAY, 144, @Bugun)), N'KONTENJAN', N'IPTAL');
 
 INSERT INTO dbo.BiletBolumleri
     (EtkinlikID, BolumAdi, KoltukluMu, BirimFiyat, ToplamKontenjan, KalanKontenjan)
@@ -236,7 +239,10 @@ SELECT
     u.AdSoyad AS OrganizatorAdSoyad,
     e.SatisTipi,
     e.BaslangicTarihi,
-    e.Durum,
+    CASE
+        WHEN e.Durum = N'AKTIF' AND e.BitisTarihi < SYSDATETIME() THEN N'BITTI'
+        ELSE e.Durum
+    END AS Durum,
     ISNULL(bo.ToplamKontenjan, 0)   AS ToplamKontenjan,
     ISNULL(bo.KalanKontenjan, 0)    AS KalanKontenjan,
     ISNULL(bi.SatilanBiletAdedi, 0) AS SatilanBiletAdedi,

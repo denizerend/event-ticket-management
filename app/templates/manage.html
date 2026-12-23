@@ -10,35 +10,9 @@
             Yeni etkinlikler oluşturun, bilet bölümleri ve fiyatlarını tanımlayın veya mevcut etkinliklerin satış durumunu anında güncelleyin.
         </p>
     </div>
-    {% if is_admin %}
-        <div>
-            <a href="{{ url_for('report_view') }}" class="btn btn-ghost">
-                Ciro Raporuna Git &rarr;
-            </a>
-        </div>
-    {% endif %}
 </section>
 
-{% if not can_manage %}
-<section class="alert alert-danger" style="margin-bottom: 1.5rem;">
-    <div class="alert-body">
-        <span class="alert-icon">&#128274;</span>
-        <div>
-            <strong>Rol Yetki Kısıtı (Mevcut Rolünüz: MUSTERI)</strong>
-            <div>
-                Etkinlik oluşturma ve güncelleme işlemleri yalnızca <code>ORGANIZATOR</code> veya <code>ADMIN</code> rolüne açıktır.
-                Hemen test etmek için sağdaki butonla tek tıkla Organizatör hesabına geçebilirsiniz.
-            </div>
-        </div>
-    </div>
-    <form method="POST" action="{{ url_for('demo_switch_action', kullanici_id=2) }}">
-        <input type="hidden" name="next" value="{{ url_for('manage_events_view') }}">
-        <button type="submit" class="btn btn-primary btn-sm">
-            Organizatör Hesabına Geç (Zeynep Demir)
-        </button>
-    </form>
-</section>
-{% endif %}
+{% include "_yonetim_menu.html" %}
 
 <div class="manage-grid">
     <section class="panel">
@@ -47,7 +21,7 @@
             <span class="badge badge-aktif">Hızlı Oluştur</span>
         </h2>
 
-        <form method="POST" action="{{ url_for('create_event_action') }}">
+        <form method="POST" action="{{ url_for('create_event_action') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="form-grid-2">
                 <div class="form-group" style="grid-column: 1 / -1;">
                     <label class="form-label" for="etkinlikAdInput">Etkinlik Adı (Maks. 50 Karakter)</label>
@@ -72,7 +46,7 @@
                 <div class="form-group">
                     <label class="form-label" for="organizatorIdSelect">Organizatör</label>
                     <select id="organizatorIdSelect" name="organizator_id" class="form-select" required>
-                        {% for org in organizers %}
+                        {% for org in organizers if is_admin or org.KullaniciID == current_user.KullaniciID %}
                             <option value="{{ org.KullaniciID }}"
                                     {% if current_user and current_user.KullaniciID == org.KullaniciID %}selected{% endif %}>
                                 {{ org.AdSoyad }} ({{ org.RolAdi }})
@@ -100,7 +74,7 @@
                            id="baslangicInput"
                            name="baslangic_tarihi"
                            class="form-input"
-                           value="2026-12-28T20:30"
+                           value="{{ varsayilan_bas }}"
                            required>
                 </div>
 
@@ -110,14 +84,24 @@
                            id="bitisInput"
                            name="bitis_tarihi"
                            class="form-input"
-                           value="2026-12-28T23:15"
+                           value="{{ varsayilan_bit }}"
                            required>
                 </div>
             </div>
 
+            {% with kategori_alani='kategoriIdSelect', tarih_alani='baslangicInput', salon_alani='mekanIdSelect' %}{% include "_tahmin_kutusu.html" %}{% endwith %}
+
+            <fieldset class="layout-picker">
+                <legend class="form-label">Oturma düzeni</legend>
+                <button type="button" data-duzen="ayakta" aria-pressed="true"><strong>Ayakta</strong><span>Koltuk seçilmez, kontenjan satılır</span></button>
+                <button type="button" data-duzen="karisik" aria-pressed="false"><strong>Karışık</strong><span>Tribün koltuklu, sahne önü ayakta</span></button>
+                <button type="button" data-duzen="oturmali" aria-pressed="false"><strong>Oturmalı</strong><span>Her bilet numaralı bir koltuk</span></button>
+                <p class="form-hint" id="layoutHint" role="status"></p>
+            </fieldset>
+
             <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border-subtle);">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-                    <span class="form-label" style="margin: 0;">Bilet Bölümleri (Satış modeli eklenen bölümlere göre otomatik belirlenir)</span>
+                    <span class="form-label" style="margin: 0;">Bilet bölümleri</span>
                     <button type="button" class="btn btn-ghost btn-sm" onclick="addSectionRow('', '0', '750', '100')">
                         + Bölüm Satırı Ekle
                     </button>
@@ -125,19 +109,19 @@
 
                 <div id="newEventSectionsList" class="dynamic-sections-list">
                     <div class="dynamic-section-row">
-                        <input type="text" name="bolum_adi[]" class="form-input" placeholder="Bölüm Adı (Örn: Genel Giriş veya A Blok Tribün)" value="Sahne Önü Genel" required>
-                        <select name="koltuklu_mu[]" class="form-select">
-                            <option value="0" selected>Kontenjanlı (Ayakta)</option>
-                            <option value="1">Numaralı Koltuk</option>
+                        <input type="text" name="bolum_adi[]" aria-label="Bölüm adı" class="form-input" placeholder="Bölüm Adı (Örn: Genel Giriş veya A Blok Tribün)" value="Sahne Önü Genel" required>
+                        <select name="koltuklu_mu[]" aria-label="Bölüm tipi" class="form-select">
+                            <option value="0" selected>Ayakta</option>
+                            <option value="1">Koltuklu</option>
                         </select>
-                        <input type="number" name="birim_fiyat[]" class="form-input tabular" placeholder="Fiyat (₺)" value="950" min="0" step="0.01" required>
-                        <input type="number" name="toplam_kontenjan[]" class="form-input tabular" placeholder="Kota" value="80" min="1" required>
-                        <button type="button" class="btn btn-danger-outline btn-sm" onclick="removeSectionRow(this)" title="Satırı Sil">&times;</button>
+                        <input type="number" name="birim_fiyat[]" aria-label="Bilet fiyatı (₺)" class="form-input tabular" placeholder="Fiyat (₺)" value="950" min="0" step="0.01" required>
+                        <input type="number" name="toplam_kontenjan[]" aria-label="Kontenjan" class="form-input tabular" placeholder="Kota" value="80" min="1" required>
+                        <button type="button" class="btn btn-danger-outline btn-sm" onclick="removeSectionRow(this)" title="Satırı Sil" aria-label="Bölüm satırını sil">&times;</button>
                     </div>
                 </div>
             </div>
 
-            <button type="submit" class="btn btn-emerald btn-block" style="margin-top: 1.25rem;" {% if not can_manage %}disabled{% endif %}>
+            <button type="submit" class="btn btn-emerald btn-block" style="margin-top: 1.25rem;">
                 Etkinliği ve Bölümleri Kaydet &rarr;
             </button>
         </form>
@@ -146,19 +130,18 @@
     <section class="panel">
         <h2 class="panel-title">
             <span>Mevcut Etkinliğe Yeni Bölüm Ekle</span>
-            <span class="badge badge-karma">Satış Tipi Senkron</span>
         </h2>
         <p style="margin: 0 0 1rem; font-size: 0.84rem; color: var(--text-muted);">
-            Numaralı bir etkinliğe kontenjanlı (ayakta) bölüm eklediğinizde etkinliğin satış modeli otomatik olarak <strong>KARMA</strong> olarak güncellenir.
+            Numaralı bir etkinliğe kontenjanlı (ayakta) bölüm eklediğinizde etkinliğin düzeni kendiliğinden <strong>Karışık</strong> olur.
         </p>
 
-        <form method="POST" action="{{ url_for('add_section_action') }}">
+        <form method="POST" action="{{ url_for('add_section_action') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="form-group" style="margin-bottom: 0.9rem;">
                 <label class="form-label" for="addSecEventSelect">Hedef Etkinlik</label>
                 <select id="addSecEventSelect" name="etkinlik_id" class="form-select" required>
                     {% for ev in events %}
                         <option value="{{ ev.EtkinlikID }}">
-                            #{{ ev.EtkinlikID }} — {{ ev.EtkinlikAd }} ({{ ev.MekanAdi }} • {{ ev.SatisTipi }})
+                            #{{ ev.EtkinlikID }} — {{ ev.EtkinlikAd }} ({{ ev.MekanAdi }} • {{ ev.SatisTipi | sale_label }})
                         </option>
                     {% endfor %}
                 </select>
@@ -166,27 +149,27 @@
 
             <div class="form-grid-2">
                 <div class="form-group">
-                    <label class="form-label">Bölüm Adı</label>
-                    <input type="text" name="bolum_adi" class="form-input" placeholder="Örn: Balkon Ek Kota" required>
+                    <label class="form-label" for="bolum_bolum_adi">Bölüm Adı</label>
+                    <input type="text" id="bolum_bolum_adi" name="bolum_adi" class="form-input" placeholder="Örn: Balkon Ek Kota" required>
                 </div>
                 <div class="form-group">
-                    <label class="form-label">Bölüm Tipi</label>
-                    <select name="koltuklu_mu" class="form-select">
-                        <option value="0">Kontenjanlı (Ayakta / Genel Giriş)</option>
-                        <option value="1">Numaralı Koltuk</option>
+                    <label class="form-label" for="bolum_koltuklu_mu">Bölüm Tipi</label>
+                    <select id="bolum_koltuklu_mu" name="koltuklu_mu" class="form-select">
+                        <option value="0">Ayakta</option>
+                        <option value="1">Koltuklu</option>
                     </select>
                 </div>
                 <div class="form-group">
-                    <label class="form-label">Birim Fiyat (₺)</label>
-                    <input type="number" name="birim_fiyat" class="form-input tabular" value="650" min="0" step="0.01" required>
+                    <label class="form-label" for="bolum_birim_fiyat">Birim Fiyat (₺)</label>
+                    <input type="number" id="bolum_birim_fiyat" name="birim_fiyat" class="form-input tabular" value="650" min="0" step="0.01" required>
                 </div>
                 <div class="form-group">
-                    <label class="form-label">Toplam Kontenjan</label>
-                    <input type="number" name="toplam_kontenjan" class="form-input tabular" value="50" min="1" required>
+                    <label class="form-label" for="bolum_toplam_kontenjan">Toplam Kontenjan</label>
+                    <input type="number" id="bolum_toplam_kontenjan" name="toplam_kontenjan" class="form-input tabular" value="50" min="1" required>
                 </div>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-block" style="margin-top: 1.15rem;" {% if not can_manage %}disabled{% endif %}>
+            <button type="submit" class="btn btn-primary btn-block" style="margin-top: 1.15rem;">
                 + Bilet Bölümünü Ekle
             </button>
         </form>
@@ -196,21 +179,22 @@
 <section class="table-card" style="margin-top: 1.5rem;">
     <div style="padding: 1.15rem 1.3rem; border-bottom: 1px solid var(--border-subtle); display: flex; justify-content: space-between; align-items: center;">
         <h2 style="margin: 0; font-size: 1.05rem;">Kayıtlı Etkinlikler, Bölümler ve Durum Yönetimi</h2>
-        <span class="mono" style="font-size: 0.78rem; color: var(--text-muted);">{{ events|length }} etkinlik</span>
+        <span class="mono" id="manageCount" role="status" style="font-size: 0.78rem; color: var(--text-muted);">{{ events|length }} etkinlik</span>
     </div>
+    <div style="padding: 0.9rem 1.3rem 0;"><input type="search" id="manageSearch" class="form-input" style="max-width: 360px;" placeholder="Etkinlik, mekan veya şehir ara" aria-label="Kayıtlı etkinliklerde ara"></div>
     <div class="table-responsive">
         <table class="data-table">
             <thead>
                 <tr>
                     <th>#ID &amp; Etkinlik</th>
                     <th>Mekan &amp; Tarih</th>
-                    <th>Satış Tipi</th>
+                    <th>Oturma düzeni</th>
                     <th>Tanımlı Bölümler</th>
                     <th>Doluluk</th>
                     <th>Durum Güncelle</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody id="manageRows">
                 {% for ev in events %}
                     {% set ev_secs = sections_by_event.get(ev.EtkinlikID, []) %}
                     <tr>
@@ -221,19 +205,16 @@
                             <div style="font-size: 0.76rem; color: var(--text-muted);">
                                 {{ ev.KategoriAd }} • Org: {{ ev.OrganizatorAdSoyad }}
                             </div>
+                            {% if ev.Durum == 'AKTIF' and ev.BaslangicTarihi > simdi %}
+                                <a href="{{ url_for('edit_event_view', etkinlik_id=ev.EtkinlikID) }}" class="btn btn-ghost btn-sm" style="margin-top: 0.4rem;">Düzenle</a>
+                            {% endif %}
                         </td>
                         <td>
                             <div style="font-weight: 600; color: var(--text-primary);">{{ ev.MekanAdi }} ({{ ev.Sehir }})</div>
                             <div style="font-size: 0.76rem; color: var(--text-dim);">{{ ev.BaslangicTarihi | tr_date }}</div>
                         </td>
                         <td>
-                            {% if ev.SatisTipi == 'KARMA' %}
-                                <span class="badge badge-karma">KARMA</span>
-                            {% elif ev.SatisTipi == 'NUMARALI' %}
-                                <span class="badge badge-numarali">NUMARALI</span>
-                            {% else %}
-                                <span class="badge badge-kontenjan">KONTENJAN</span>
-                            {% endif %}
+                            <span class="badge badge-karma">{{ ev.SatisTipi | sale_label }}</span>
                         </td>
                         <td>
                             <div style="display: flex; flex-wrap: wrap; gap: 0.35rem;">
@@ -247,17 +228,25 @@
                         <td class="tabular">
                             <strong>{{ ev.SatilanBiletAdedi }} / {{ ev.ToplamKontenjan }}</strong>
                             <div style="font-size: 0.74rem; color: var(--text-muted);">%{{ "%.1f"|format(ev.DolulukOraniYuzde or 0) }}</div>
+                            {% set t = tahminler.get(ev.EtkinlikID) %}
+                            {% if t and t.sonuc %}
+                                <a class="row-estimate risk-{{ t.sonuc.sinif }}" href="{{ url_for('occupancy_view', mekan_id=ev.MekanID, tur=t.tur, zaman=ev.BaslangicTarihi.strftime('%Y-%m-%dT%H:%M')) }}">Tahmin %{{ t.sonuc.doluluk }}, {{ t.sonuc.seviye | lower }} risk</a>
+                            {% elif t %}
+                                <div class="row-estimate">Tahmin yok, salonun geçmişi yetersiz</div>
+                            {% endif %}
+                            {% if waitlist_counts.get(ev.EtkinlikID) %}<div style="font-size: 0.74rem;">{{ waitlist_counts[ev.EtkinlikID] }} kişi bekliyor</div>{% endif %}
                         </td>
                         <td>
                             <form method="POST"
                                   action="{{ url_for('update_event_status_action', etkinlik_id=ev.EtkinlikID) }}"
-                                  style="display: flex; gap: 0.4rem; align-items: center;">
-                                <select name="durum" class="form-select form-select-sm" style="min-width: 105px;" {% if not can_manage %}disabled{% endif %}>
+                                  onsubmit="return this.durum.value !== 'IPTAL' || confirm('Etkinlik iptal edilirse tüm aktif biletler iptal edilip iade edilir. Onaylıyor musunuz?');"
+                                  style="display: flex; gap: 0.4rem; align-items: center;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <select name="durum" aria-label="{{ ev.EtkinlikAd }} durumu" class="form-select form-select-sm" style="min-width: 105px;">
                                     <option value="AKTIF" {% if ev.Durum == 'AKTIF' %}selected{% endif %}>AKTIF</option>
                                     <option value="BITTI" {% if ev.Durum == 'BITTI' %}selected{% endif %}>BITTI</option>
                                     <option value="IPTAL" {% if ev.Durum == 'IPTAL' %}selected{% endif %}>IPTAL</option>
                                 </select>
-                                <button type="submit" class="btn btn-ghost btn-sm" {% if not can_manage %}disabled{% endif %}>
+                                <button type="submit" class="btn btn-ghost btn-sm">
                                     Kaydet
                                 </button>
                             </form>
@@ -267,6 +256,7 @@
             </tbody>
         </table>
     </div>
+    <p class="long-list-more"><button type="button" id="manageMore" class="btn btn-ghost hidden">Daha fazla göster</button></p>
 </section>
 {% endblock %}
 
@@ -281,14 +271,14 @@
         const row = document.createElement("div");
         row.className = "dynamic-section-row";
         row.innerHTML =
-            '<input type="text" name="bolum_adi[]" class="form-input" placeholder="Bölüm Adı" required>' +
-            '<select name="koltuklu_mu[]" class="form-select">' +
-                '<option value="0"' + (koltuklu === "0" ? " selected" : "") + '>Kontenjanlı (Ayakta)</option>' +
-                '<option value="1"' + (koltuklu === "1" ? " selected" : "") + '>Numaralı Koltuk</option>' +
+            '<input type="text" name="bolum_adi[]" aria-label="Bölüm adı" class="form-input" placeholder="Bölüm Adı" required>' +
+            '<select name="koltuklu_mu[]" aria-label="Bölüm tipi" class="form-select">' +
+                '<option value="0"' + (koltuklu === "0" ? " selected" : "") + '>Ayakta</option>' +
+                '<option value="1"' + (koltuklu === "1" ? " selected" : "") + '>Koltuklu</option>' +
             '</select>' +
-            '<input type="number" name="birim_fiyat[]" class="form-input tabular" min="0" step="0.01" required>' +
-            '<input type="number" name="toplam_kontenjan[]" class="form-input tabular" min="1" required>' +
-            '<button type="button" class="btn btn-danger-outline btn-sm" onclick="removeSectionRow(this)" title="Satırı Sil">&times;</button>';
+            '<input type="number" name="birim_fiyat[]" aria-label="Bilet fiyatı (₺)" class="form-input tabular" min="0" step="0.01" required>' +
+            '<input type="number" name="toplam_kontenjan[]" aria-label="Kontenjan" class="form-input tabular" min="1" required>' +
+            '<button type="button" class="btn btn-danger-outline btn-sm" onclick="removeSectionRow(this)" title="Satırı Sil" aria-label="Bölüm satırını sil">&times;</button>';
         const inputs = row.querySelectorAll("input");
         inputs[0].value = name || "";
         inputs[1].value = fiyat || "750";
@@ -327,7 +317,53 @@
         hintBox.innerHTML = html;
     };
 
+    // Oturma düzeni: düğmeler bölüm satırlarını mekanın koltuk bloklarına göre doldurur.
+    // Seçili düğme her zaman satırlardan hesaplanır; satır elle değişirse düğme de değişir.
+    const layoutBtns = Array.from(document.querySelectorAll(".layout-picker button"));
+    const layoutHint = document.getElementById("layoutHint");
+    const venueBlocks = function () { return JSON.parse(mekanSelect.selectedOptions[0].dataset.blocks || "[]"); };
+
+    const syncLayout = function () {
+        const tipler = Array.from(listEl.querySelectorAll("select")).map(function (s) { return s.value; });
+        const duzen = !tipler.includes("1") ? "ayakta" : tipler.includes("0") ? "karisik" : "oturmali";
+        const koltukYok = venueBlocks().length === 0;
+        layoutBtns.forEach(function (b) {
+            b.setAttribute("aria-pressed", String(b.dataset.duzen === duzen));
+            b.disabled = koltukYok && b.dataset.duzen !== "ayakta";
+        });
+        layoutHint.textContent = koltukYok ? "Bu mekanda koltuk tanımlı değil, yalnızca ayakta etkinlik açılabilir." : "";
+    };
+
+    const applyLayout = function (duzen) {
+        listEl.replaceChildren();
+        if (duzen !== "oturmali") addSectionRow(duzen === "ayakta" ? "Genel Alan Ayakta" : "Sahne Önü Ayakta", "0", "750", "100");
+        if (duzen !== "ayakta") {
+            venueBlocks().forEach(function (b) { addSectionRow(b.BlokAd + " Numaralı", "1", "1200", String(b.KoltukSayisi)); });
+        }
+        syncLayout();
+    };
+
+    layoutBtns.forEach(function (b) { b.addEventListener("click", function () { applyLayout(b.dataset.duzen); }); });
+    listEl.addEventListener("change", syncLayout);
+    new MutationObserver(syncLayout).observe(listEl, { childList: true });
+    mekanSelect.addEventListener("change", function () {
+        // Eski mekanın koltuk blokları yeni mekanda geçersizdir: düzen aynı kalır, satırlar yeniden kurulur.
+        const secili = layoutBtns.find(function (b) { return b.getAttribute("aria-pressed") === "true"; }).dataset.duzen;
+        if (secili !== "ayakta") applyLayout(venueBlocks().length ? secili : "ayakta");
+        syncLayout();
+    });
+
     updateVenueBlocksHint();
+    syncLayout();
+
+    const manageSearch = document.getElementById("manageSearch");
+    const manageRows = Array.from(document.getElementById("manageRows").rows);
+    const drawRows = longList(document.getElementById("manageMore"), 25, function () { return manageRows; }, function (tr) {
+        return (tr.cells[0].textContent + tr.cells[1].textContent).toLocaleLowerCase("tr-TR").includes(manageSearch.value.trim().toLocaleLowerCase("tr-TR"));
+    });
+    const showRows = function () { document.getElementById("manageCount").textContent = drawRows() + " etkinlik"; };
+    manageSearch.addEventListener("input", showRows);
+    showRows();
 })();
 </script>
 {% endblock %}

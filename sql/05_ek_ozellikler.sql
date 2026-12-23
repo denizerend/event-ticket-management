@@ -1,4 +1,4 @@
-USE EtkinlikBiletDB;
+USE EtkinlikDB;
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 SET NOCOUNT ON;
@@ -6,99 +6,10 @@ GO
 
 /* =========================================================
    05_ek_ozellikler.sql
-   Kampanya / indirim kodu, favoriler, bilet transferi ve
-   etkinlik yorumları. 01 -> 02 -> 03 betiklerinden sonra çalıştırılır.
+   Bilet transferi yordamı; örnek kampanya, favori ve yorumlar.
+   01 -> 02 -> 03 betiklerinden sonra çalıştırılır.
    Tekrar çalıştırılabilir (idempotent).
    ========================================================= */
-
-IF OBJECT_ID(N'dbo.EtkinlikYorumlari', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.EtkinlikYorumlari (
-        YorumID         INT IDENTITY(1,1) PRIMARY KEY,
-        EtkinlikID      INT NOT NULL,
-        KullaniciID     INT NOT NULL,
-        Puan            TINYINT NOT NULL,
-        YorumMetni      NVARCHAR(500) NOT NULL,
-        OlusturmaTarihi DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
-        CONSTRAINT FK_EtkinlikYorumlari_Etkinlikler  FOREIGN KEY (EtkinlikID)  REFERENCES dbo.Etkinlikler(EtkinlikID),
-        CONSTRAINT FK_EtkinlikYorumlari_Kullanicilar FOREIGN KEY (KullaniciID) REFERENCES dbo.Kullanicilar(KullaniciID),
-        CONSTRAINT CK_EtkinlikYorumlari_Puan CHECK (Puan BETWEEN 1 AND 5),
-        CONSTRAINT UQ_EtkinlikYorumlari_EtkinlikKullanici UNIQUE (EtkinlikID, KullaniciID)
-    );
-    CREATE INDEX IX_EtkinlikYorumlari_Etkinlik ON dbo.EtkinlikYorumlari (EtkinlikID);
-END;
-GO
-
-IF OBJECT_ID(N'dbo.Kampanyalar', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.Kampanyalar (
-        KampanyaID      INT IDENTITY(1,1) PRIMARY KEY,
-        KampanyaKodu    NVARCHAR(30)  NOT NULL,
-        Baslik          NVARCHAR(100) NOT NULL,
-        Aciklama        NVARCHAR(300) NULL,
-        IndirimYuzde    TINYINT NOT NULL,
-        EtkinlikID      INT NULL,
-        BaslangicTarihi DATETIME2 NOT NULL,
-        BitisTarihi     DATETIME2 NOT NULL,
-        KullanimLimiti  INT NOT NULL,
-        KullanimSayisi  INT NOT NULL DEFAULT 0,
-        AktifMi         BIT NOT NULL DEFAULT 1,
-        OlusturmaTarihi DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
-        CONSTRAINT UQ_Kampanyalar_Kod UNIQUE (KampanyaKodu),
-        CONSTRAINT FK_Kampanyalar_Etkinlikler FOREIGN KEY (EtkinlikID) REFERENCES dbo.Etkinlikler(EtkinlikID),
-        CONSTRAINT CK_Kampanyalar_Indirim CHECK (IndirimYuzde BETWEEN 1 AND 90),
-        CONSTRAINT CK_Kampanyalar_Tarih CHECK (BitisTarihi > BaslangicTarihi),
-        CONSTRAINT CK_Kampanyalar_Limit CHECK (KullanimLimiti > 0 AND KullanimSayisi >= 0 AND KullanimSayisi <= KullanimLimiti)
-    );
-END;
-GO
-
-IF OBJECT_ID(N'dbo.KampanyaKullanimlari', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.KampanyaKullanimlari (
-        KullanimID     INT IDENTITY(1,1) PRIMARY KEY,
-        KampanyaID     INT NOT NULL,
-        BiletID        INT NOT NULL,
-        IndirimTutari  DECIMAL(10,2) NOT NULL,
-        KullanimTarihi DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
-        CONSTRAINT FK_KampanyaKullanimlari_Kampanyalar FOREIGN KEY (KampanyaID) REFERENCES dbo.Kampanyalar(KampanyaID),
-        CONSTRAINT FK_KampanyaKullanimlari_Biletler    FOREIGN KEY (BiletID)    REFERENCES dbo.Biletler(BiletID),
-        CONSTRAINT UQ_KampanyaKullanimlari_Bilet UNIQUE (BiletID),
-        CONSTRAINT CK_KampanyaKullanimlari_Tutar CHECK (IndirimTutari >= 0)
-    );
-END;
-GO
-
-IF OBJECT_ID(N'dbo.Favoriler', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.Favoriler (
-        FavoriID       INT IDENTITY(1,1) PRIMARY KEY,
-        KullaniciID    INT NOT NULL,
-        EtkinlikID     INT NOT NULL,
-        EklenmeTarihi  DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
-        CONSTRAINT FK_Favoriler_Kullanicilar FOREIGN KEY (KullaniciID) REFERENCES dbo.Kullanicilar(KullaniciID),
-        CONSTRAINT FK_Favoriler_Etkinlikler  FOREIGN KEY (EtkinlikID)  REFERENCES dbo.Etkinlikler(EtkinlikID),
-        CONSTRAINT UQ_Favoriler_KullaniciEtkinlik UNIQUE (KullaniciID, EtkinlikID)
-    );
-END;
-GO
-
-IF OBJECT_ID(N'dbo.BiletTransferleri', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.BiletTransferleri (
-        TransferID          INT IDENTITY(1,1) PRIMARY KEY,
-        BiletID             INT NOT NULL,
-        GonderenKullaniciID INT NOT NULL,
-        AliciKullaniciID    INT NOT NULL,
-        TransferNotu        NVARCHAR(200) NULL,
-        TransferTarihi      DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
-        CONSTRAINT FK_BiletTransferleri_Biletler FOREIGN KEY (BiletID) REFERENCES dbo.Biletler(BiletID),
-        CONSTRAINT FK_BiletTransferleri_Gonderen FOREIGN KEY (GonderenKullaniciID) REFERENCES dbo.Kullanicilar(KullaniciID),
-        CONSTRAINT FK_BiletTransferleri_Alici    FOREIGN KEY (AliciKullaniciID)    REFERENCES dbo.Kullanicilar(KullaniciID),
-        CONSTRAINT CK_BiletTransferleri_FarkliKisi CHECK (GonderenKullaniciID <> AliciKullaniciID)
-    );
-    CREATE INDEX IX_BiletTransferleri_Bilet ON dbo.BiletTransferleri (BiletID);
-END;
 GO
 
 CREATE OR ALTER PROCEDURE dbo.sp_BiletTransfer
@@ -112,6 +23,8 @@ BEGIN
     DECLARE @GonderenID    INT;
     DECLARE @BiletDurum    NVARCHAR(20);
     DECLARE @EtkinlikDurum NVARCHAR(20);
+    DECLARE @Baslangic     DATETIME2;
+    DECLARE @Kullanim      DATETIME2;
 
     BEGIN TRY
         BEGIN TRANSACTION;
@@ -119,7 +32,9 @@ BEGIN
         SELECT
             @GonderenID    = b.KullaniciID,
             @BiletDurum    = b.Durum,
-            @EtkinlikDurum = e.Durum
+            @EtkinlikDurum = e.Durum,
+            @Baslangic     = e.BaslangicTarihi,
+            @Kullanim      = b.KullanimTarihi
         FROM dbo.Biletler b WITH (UPDLOCK, ROWLOCK)
         INNER JOIN dbo.Etkinlikler e ON e.EtkinlikID = b.EtkinlikID
         WHERE b.BiletID = @BiletID;
@@ -130,8 +45,11 @@ BEGIN
         IF @BiletDurum <> N'AKTIF'
             THROW 50021, N'Yalnızca aktif biletler transfer edilebilir!', 1;
 
-        IF @EtkinlikDurum <> N'AKTIF'
-            THROW 50022, N'Sona ermiş veya iptal edilmiş etkinliklerin biletleri transfer edilemez!', 1;
+        IF @Kullanim IS NOT NULL
+            THROW 50025, N'Kapıda kullanılmış bilet transfer edilemez!', 1;
+
+        IF @EtkinlikDurum <> N'AKTIF' OR @Baslangic <= SYSDATETIME()
+            THROW 50022, N'Başlamış, sona ermiş veya iptal edilmiş etkinliklerin biletleri transfer edilemez!', 1;
 
         IF NOT EXISTS (SELECT 1 FROM dbo.Kullanicilar WHERE KullaniciID = @AliciKullaniciID)
             THROW 50023, N'Alıcı kullanıcı bulunamadı!', 1;

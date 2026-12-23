@@ -4,3 +4,9 @@ __pycache__/
 *.bak
 ~$*
 sunum_ve_rapor/Hoca_Sorgu_ve_Sozlu_Savunma_Rehberi.md
+.secret_key
+.pytest_cache/
+app/static/uploads/
+.access_key
+.paylasim_linki.txt
+.azure.json

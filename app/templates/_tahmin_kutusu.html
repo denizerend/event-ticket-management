@@ -1,0 +1,54 @@
+{# Formdaki kategori, salon ve tarihe göre doluluk tahmini. Salon ya bir seçim kutusudur (salon_alani) ya da sabittir (salon_no). Seçim alanlarından sonra eklenmelidir. #}
+<div id="occupancyBox" class="occupancy-box hidden" data-api="{{ url_for('api_occupancy') }}" data-sayfa="{{ url_for('occupancy_view') }}">
+    <label class="form-label" for="oyunTuruSelect">Doluluk tahmini için oyun türü</label>
+    <select id="oyunTuruSelect" class="form-select">
+        {% for t in tahmin_turleri %}<option>{{ t }}</option>{% endfor %}
+    </select>
+    <p role="status" id="occupancyText"></p>
+    <a id="occupancyLink" class="hidden" href="{{ url_for('occupancy_view') }}">Ayrıntıya ve diğer saatlere bak</a>
+</div>
+<script>
+(function () {
+    const kategoriTuru = {{ kategori_turu | tojson }};   // tahmin yalnızca bu kategorilerde var
+    const kategori = document.getElementById({{ kategori_alani | tojson }});
+    const baslangic = document.getElementById({{ tarih_alani | tojson }});
+    const salon = document.getElementById({{ (salon_alani or '') | tojson }});
+    const oyunTuru = document.getElementById("oyunTuruSelect");
+    const box = document.getElementById("occupancyBox");
+    const boxText = document.getElementById("occupancyText");
+    const boxLink = document.getElementById("occupancyLink");
+    let istek = 0;
+
+    const varsayilanTur = function () { return kategoriTuru[kategori.selectedOptions[0].text.trim()]; };
+
+    const refreshEstimate = async function () {
+        const sira = ++istek;
+        const goster = Boolean(varsayilanTur()) && baslangic.value !== "";
+        box.classList.toggle("hidden", !goster);
+        if (!goster) return;
+        const sorgu = "?" + new URLSearchParams({ mekan_id: salon ? salon.value : {{ (salon_no or '') | tojson }}, tur: oyunTuru.value, zaman: baslangic.value });
+        let veri;
+        try {
+            const cevap = await fetch(box.dataset.api + sorgu);
+            veri = await cevap.json();
+        } catch (e) {
+            veri = { hata: "Tahmin şu an alınamadı." };
+        }
+        if (sira !== istek) return;   // bu arada seçim değişti
+        const var_mi = veri.risk !== undefined;
+        boxText.textContent = var_mi
+            ? "Boş kalma riski " + veri.risk_metni + " (" + veri.seviye.toLocaleLowerCase("tr-TR") + "), beklenen doluluk %" + veri.doluluk + "."
+            : veri.neden || veri.hata;
+        boxText.className = var_mi ? "risk-" + veri.sinif : "";
+        boxLink.classList.toggle("hidden", !var_mi);
+        boxLink.href = box.dataset.sayfa + sorgu;
+    };
+    const kategoriDegisti = function () {
+        oyunTuru.value = varsayilanTur() || oyunTuru.value;
+        refreshEstimate();
+    };
+    kategori.addEventListener("change", kategoriDegisti);
+    [salon, baslangic, oyunTuru].forEach(function (el) { if (el) el.addEventListener("change", refreshEstimate); });
+    kategoriDegisti();
+})();
+</script>

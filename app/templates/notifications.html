@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Bildirimler — BiletVerse{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <h1 class="page-title">Bildirimler</h1>
+    {% if unread_count %}
+        <form method="POST" action="{{ url_for('notifications_read_action') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-ghost">Tümünü okundu işaretle</button>
+        </form>
+    {% endif %}
+</section>
+<section class="panel">
+    {% for b in bildirimler %}
+        <article class="notice-row {% if not b.OkunduMu %}unread{% endif %}">
+            <div>
+                <strong>{{ b.Baslik }}</strong>{% if not b.OkunduMu %} <span class="badge badge-aktif">Yeni</span>{% endif %}
+                <p>{{ b.Mesaj }}</p>
+                <time>{{ b.OlusturmaTarihi | tr_datetime_short }}</time>
+            </div>
+            {% if b.EtkinlikID %}
+                <a href="{{ url_for('event_detail_view', etkinlik_id=b.EtkinlikID) }}" class="btn btn-ghost btn-sm">Etkinliğe git</a>
+            {% endif %}
+        </article>
+    {% else %}
+        <div class="empty-state"><p>Henüz bildiriminiz yok. Bekleme listesindeki yerler, tarih değişiklikleri, takip ettiklerinizin yeni etkinlikleri ve size gönderilen biletler burada görünür.</p></div>
+    {% endfor %}
+</section>
+{% endblock %}

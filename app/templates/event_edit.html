@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Etkinliği Düzenle — BiletVerse{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <h1 class="page-title">{{ event.EtkinlikAd }}</h1>
+        <p class="page-subtitle">{{ event.MekanAdi }} ({{ event.Sehir }}), kapasite {{ event.Kapasite }} kişi. Mekan sonradan değiştirilemez.</p>
+    </div>
+    <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+        <a href="{{ url_for('event_detail_view', etkinlik_id=event.EtkinlikID) }}" class="btn btn-ghost">Etkinlik sayfasını gör</a>
+        <a href="{{ url_for('manage_events_view') }}" class="btn btn-ghost">&larr; Etkinliklere dön</a>
+    </div>
+</section>
+{% if not duzenlenebilir %}
+    <div class="alert alert-danger"><div class="alert-body">Bu etkinlik başladığı, bittiği veya iptal edildiği için düzenlenemez.</div></div>
+{% endif %}
+<section class="panel">
+    <h2 class="panel-title">Etkinlik bilgileri</h2>
+    <form method="POST" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <fieldset class="plain-fieldset" {% if not duzenlenebilir %}disabled{% endif %}>
+            <div class="form-grid-2">
+                <div class="form-group">
+                    <label class="form-label" for="ad">Etkinlik adı</label>
+                    <input id="ad" name="etkinlik_ad" class="form-input" value="{{ event.EtkinlikAd }}" maxlength="50" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="kategori">Kategori</label>
+                    <select id="kategori" name="kategori_id" class="form-select">
+                        {% for k in categories %}<option value="{{ k.KategoriID }}" {% if k.KategoriID == event.KategoriID %}selected{% endif %}>{{ k.KategoriAd }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="bas">Başlangıç</label>
+                    <input id="bas" type="datetime-local" name="baslangic_tarihi" class="form-input" value="{{ event.BaslangicTarihi.strftime('%Y-%m-%dT%H:%M') }}" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="bit">Bitiş</label>
+                    <input id="bit" type="datetime-local" name="bitis_tarihi" class="form-input" value="{{ event.BitisTarihi.strftime('%Y-%m-%dT%H:%M') }}" required>
+                </div>
+            </div>
+            <p class="form-hint">Başlangıç tarihi değişirse bilet sahiplerine bildirim gider.</p>
+            {% if duzenlenebilir %}{% with kategori_alani='kategori', tarih_alani='bas', salon_no=event.MekanID %}{% include "_tahmin_kutusu.html" %}{% endwith %}{% endif %}
+
+            <h3 class="form-subtitle">Tanıtım</h3>
+            <div class="form-group">
+                <label class="form-label" for="aciklama">Açıklama</label>
+                <textarea id="aciklama" name="aciklama" class="form-input" rows="7" maxlength="2000" placeholder="Etkinlikte ne var, seyirci neyi bilmeli?">{{ event.Aciklama or '' }}</textarea>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="sanatcilar">Sanatçı, kadro veya konuşmacılar</label>
+                <input id="sanatcilar" name="sanatcilar" class="form-input" value="{{ event.Sanatcilar or '' }}" maxlength="200">
+            </div>
+            <div class="form-grid-2">
+                <div class="form-group">
+                    <label class="form-label" for="yas">Yaş sınırı</label>
+                    <select id="yas" name="yas_siniri" class="form-select">
+                        <option value="">Belirtilmedi</option>
+                        {% for yas, ad in yas_secenekleri.items() %}<option value="{{ yas }}" {% if yas == event.YasSiniri %}selected{% endif %}>{{ ad }}</option>{% endfor %}
+                        {% if event.YasSiniri is not none and event.YasSiniri not in yas_secenekleri %}<option value="{{ event.YasSiniri }}" selected>{{ event.YasSiniri | age_label }}</option>{% endif %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="kapi">Kapı açılışı</label>
+                    <select id="kapi" name="kapi_once_dakika" class="form-select">
+                        <option value="">Belirtilmedi</option>
+                        {% for dk in kapi_secenekleri %}<option value="{{ dk }}" {% if dk == event.KapiOnceDakika %}selected{% endif %}>Başlangıçtan {{ dk }} dakika önce</option>{% endfor %}
+                        {% if event.KapiOnceDakika is not none and event.KapiOnceDakika not in kapi_secenekleri %}<option value="{{ event.KapiOnceDakika }}" selected>Başlangıçtan {{ event.KapiOnceDakika }} dakika önce</option>{% endif %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group photo-field">
+                <label class="form-label" for="fotograf">Fotoğraf</label>
+                <img id="fotoOnizleme" src="{{ url_for('static', filename=event_bg_image(event)) }}" alt="Etkinliğin şu anki fotoğrafı">
+                <input id="fotograf" type="file" name="fotograf" accept="image/jpeg,image/png,image/webp" class="form-input" aria-describedby="fotoNot">
+                <p id="fotoNot" class="form-hint" role="status">JPG, PNG veya WebP, en fazla 5 MB ve en az 600 piksel genişlik. Yatay fotoğraf daha iyi görünür.</p>
+                {% if event.GorselDosya %}
+                    <label class="photo-remove"><input type="checkbox" name="fotografi_kaldir" value="1"> Yüklenen fotoğrafı kaldır, hazır görsele dön</label>
+                {% endif %}
+            </div>
+            <button type="submit" class="btn btn-primary">Etkinliği kaydet</button>
+        </fieldset>
+    </form>
+</section>
+<section class="panel">
+    <h2 class="panel-title">Bilet bölümleri</h2>
+    <p class="form-hint">Yeni fiyat yalnızca bundan sonraki satışlarda geçerlidir. Kontenjan satılan bilet sayısının altına inemez.</p>
+    {% for s in sections %}
+        {% set satilan = s.ToplamKontenjan - s.KalanKontenjan %}
+        <form method="POST" action="{{ url_for('edit_section_action', etkinlik_id=event.EtkinlikID, bolum_id=s.BolumID) }}" class="section-edit-row"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <fieldset class="plain-fieldset" {% if not duzenlenebilir %}disabled{% endif %}>
+                <div class="form-group">
+                    <label class="form-label" for="ad{{ s.BolumID }}">Bölüm ({{ 'numaralı koltuk' if s.KoltukluMu else 'ayakta' }})</label>
+                    <input id="ad{{ s.BolumID }}" name="bolum_adi" class="form-input" value="{{ s.BolumAdi }}" maxlength="60" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="fiyat{{ s.BolumID }}">Fiyat (₺)</label>
+                    <input id="fiyat{{ s.BolumID }}" type="number" name="birim_fiyat" class="form-input tabular" value="{{ '%.2f'|format(s.BirimFiyat) }}" min="0" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="kota{{ s.BolumID }}">Kontenjan ({{ satilan }} satıldı)</label>
+                    <input id="kota{{ s.BolumID }}" type="number" name="toplam_kontenjan" class="form-input tabular" value="{{ s.ToplamKontenjan }}" min="{{ [satilan, 1]|max }}" required>
+                </div>
+                <button type="submit" class="btn btn-ghost">Kaydet</button>
+            </fieldset>
+        </form>
+    {% endfor %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const input = document.getElementById("fotograf");
+    const img = document.getElementById("fotoOnizleme");
+    const note = document.getElementById("fotoNot");
+    const firstSrc = img.src;
+    const firstNote = note.textContent;
+    let blobUrl = null;
+    input.addEventListener("change", function () {
+        if (blobUrl) URL.revokeObjectURL(blobUrl);
+        blobUrl = null;
+        const file = input.files[0];
+        const tooBig = Boolean(file) && file.size > {{ max_foto_bayt }};
+        if (tooBig) input.value = "";
+        note.classList.toggle("form-error", tooBig);
+        note.textContent = tooBig ? "Bu dosya 5 MB'tan büyük. Daha küçük bir fotoğraf seçin."
+            : file ? "Önizleme. Kaydedince yayınlanır." : firstNote;
+        if (file && !tooBig) blobUrl = URL.createObjectURL(file);
+        img.src = blobUrl || firstSrc;
+    });
+})();
+</script>
+{% endblock %}

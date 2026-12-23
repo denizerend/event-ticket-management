@@ -3,21 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}EtkinlikBilet — Etkinlik &amp; Bilet Satış Yönetim Sistemi{% endblock %}</title>
-    <link rel="icon" type="image/jpeg" href="{{ url_for('static', filename='brand-logo.jpg') }}?v=2">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="description" content="{% block description %}Konser, tiyatro, festival, stand-up ve e-spor etkinliklerini keşfet, koltuğunu seç, QR kodlu biletini hemen al.{% endblock %}">
+    <title>{% block title %}BiletVerse — Etkinlik &amp; Bilet Satış Yönetim Sistemi{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
+    <a href="#icerik" class="skip-link">İçeriğe geç</a>
     <header class="navbar">
         <div class="container navbar-inner">
             <a href="{{ url_for('index') }}" class="brand">
-                <div class="brand-icon">
-                    <img src="{{ url_for('static', filename='brand-logo.jpg') }}?v=2" alt="EtkinlikBilet Logosu" class="brand-logo-img">
-                </div>
+                <img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="42" height="42" class="brand-logo-img">
                 <div class="brand-text">
                     <span class="brand-wordmark">
-                        <span class="brand-wordmark-pill">ETKİNLİK</span>
-                        <span class="brand-wordmark-rest">BİLETVERSE</span>
+                        <span class="brand-wordmark-bilet">Bilet</span><span class="brand-wordmark-verse">Verse</span>
                     </span>
                     <span class="brand-sub">Konser • Tiyatro • Festival • E-Spor</span>
                 </div>
@@ -48,16 +48,12 @@
                    class="nav-link {% if request.endpoint == 'verify_ticket_view' %}active{% endif %}">
                     <span>QR Doğrula</span>
                 </a>
-                {% if is_admin %}
-                    <a href="{{ url_for('report_view') }}"
-                       class="nav-link {% if request.endpoint == 'report_view' %}active{% endif %}">
-                        <span>Ciro Raporu</span>
-                    </a>
-                {% endif %}
+                {% if is_staff %}
                 <a href="{{ url_for('manage_events_view') }}"
-                   class="nav-link {% if request.endpoint == 'manage_events_view' %}active{% endif %}">
-                    <span>Organizatör</span>
+                   class="nav-link {% if request.path.startswith(('/yonetim', '/rapor')) %}active{% endif %}">
+                    <span>Yönetim</span>
                 </a>
+                {% endif %}
             </nav>
 
             <div class="navbar-right">
@@ -66,29 +62,41 @@
                         onclick="openGlobalSearch()"
                         title="Hızlı Etkinlik Ara (Ctrl+K)"
                         aria-label="Ara">
-                    &#128269;
+                    {{ ikon('ara') }}
                 </button>
 
                 <a href="{{ url_for('favorites_view') }}"
                    class="nav-search-btn nav-fav-btn {% if request.endpoint == 'favorites_view' %}active{% endif %}"
                    title="Favorilerim"
                    aria-label="Favorilerim">
-                    <span>&#9829;</span>
+                    <span>{{ ikon('kalp') }}</span>
                     <span id="navFavCount" class="nav-fav-count {% if favorite_count == 0 %}hidden{% endif %}">{{ favorite_count }}</span>
                 </a>
 
+                {% if current_user %}
+                    <a href="{{ url_for('notifications_view') }}"
+                       class="nav-search-btn nav-fav-btn {% if request.endpoint == 'notifications_view' %}active{% endif %}"
+                       title="Bildirimler"
+                       aria-label="Bildirimler{% if unread_count %}, {{ unread_count }} yeni{% endif %}">
+                        <span>{{ ikon('zil') }}</span>
+                        {% if unread_count %}<span class="nav-fav-count">{{ unread_count }}</span>{% endif %}
+                    </a>
+                {% endif %}
+
                 <a href="{{ url_for('buy_ticket_view') }}" class="btn-lime-pill">
-                    <span>&#127915; Hızlı Bilet Al</span>
+                    <span>{{ ikon('bilet') }} Hızlı Bilet Al</span>
                 </a>
 
                 {% if current_user %}
                     <div class="user-pill-wrap">
-                        <a href="{{ url_for('login_view') }}" class="user-pill" title="Hesap veya rol değiştirmek için tıklayın">
+                        <a href="{{ url_for('profile_view') }}" class="user-pill" title="Profilim">
                             <span class="role-dot role-{{ current_user.RolAdi|lower }}"></span>
                             <span class="user-pill-name">{{ current_user.AdSoyad }}</span>
                             <span class="user-pill-role">{{ current_user.RolAdi }}</span>
                         </a>
-                        <a href="{{ url_for('logout_action') }}" class="user-logout-btn" title="Oturumu Kapat">&times;</a>
+                        <form method="POST" action="{{ url_for('logout_action') }}" style="display: inline-flex;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="user-logout-btn" title="Oturumu Kapat" aria-label="Oturumu kapat">&times;</button>
+                        </form>
                     </div>
                 {% else %}
                     <a href="{{ url_for('login_view') }}" class="btn-white-pill">
@@ -102,10 +110,11 @@
     <div id="globalSearchOverlay" class="search-overlay hidden" role="dialog" aria-modal="true" aria-label="Hızlı Etkinlik Arama" onclick="if(event.target===this) closeGlobalSearch()">
         <div class="search-overlay-inner">
             <div class="search-overlay-head">
-                <span style="font-size: 1.4rem; opacity: 0.75;">&#128269;</span>
+                <span style="font-size: 1.4rem; opacity: 0.75; display: inline-flex;">{{ ikon('ara') }}</span>
                 <input type="search"
                        id="globalSearchInput"
                        class="search-overlay-input"
+                       aria-label="Etkinlik, mekan veya şehir ara"
                        placeholder="Etkinlik, mekan veya şehir ara..."
                        autocomplete="off"
                        oninput="filterGlobalSearch(this.value)">
@@ -114,13 +123,13 @@
 
             <div class="search-overlay-grid">
                 <div>
-                    <div class="page-eyebrow" style="color: var(--brand-lime-bright); margin-bottom: 0.85rem;">ÖNE ÇIKAN AKTİF ETKİNLİKLER</div>
+                    <div class="page-eyebrow" style="margin-bottom: 0.85rem;">ÖNE ÇIKAN AKTİF ETKİNLİKLER</div>
                     <div id="globalSearchList" style="display: flex; flex-direction: column; gap: 0.55rem;">
                         {% for ev in nav_events %}
                             <a href="{{ url_for('buy_ticket_view', etkinlik_id=ev.EtkinlikID) }}"
                                class="search-suggest-item"
                                data-q="{{ (ev.EtkinlikAd ~ ' ' ~ ev.MekanAdi ~ ' ' ~ ev.Sehir ~ ' ' ~ ev.KategoriAd)|lower }}">
-                                <img src="{{ url_for('static', filename=event_bg_image(ev)) }}" alt="" class="search-suggest-thumb">
+                                <img src="{{ url_for('static', filename=event_thumb(ev)) }}" alt="" loading="lazy" class="search-suggest-thumb">
                                 <div style="flex: 1; min-width: 0;">
                                     <div style="font-weight: 700; color: #ffffff;">{{ ev.EtkinlikAd }}</div>
                                     <div style="font-size: 0.78rem; color: var(--text-muted);">{{ ev.MekanAdi }} &bull; {{ ev.Sehir }} &bull; {{ ev.BaslangicTarihi | tr_date }}</div>
@@ -129,48 +138,51 @@
                             </a>
                         {% endfor %}
                     </div>
+                    <a id="globalSearchAll" class="btn btn-ghost btn-sm hidden" style="margin-top: 0.85rem;" href="{{ url_for('index') }}"></a>
                 </div>
 
                 <div>
-                    <div class="page-eyebrow" style="color: var(--brand-lime-bright); margin-bottom: 0.85rem;">HIZLI İŞLEMLER &amp; KISAYOLLAR</div>
+                    <div class="page-eyebrow" style="margin-bottom: 0.85rem;">HIZLI İŞLEMLER &amp; KISAYOLLAR</div>
                     <div style="display: flex; flex-direction: column; gap: 0.55rem;">
                         <a href="{{ url_for('verify_ticket_view') }}" class="search-suggest-item">
-                            <span>&#9638;</span>
+                            <span>{{ ikon('qr') }}</span>
                             <div>
-                                <div style="font-weight: 700;">QR &amp; UUID Bilet Doğrulama</div>
+                                <div style="font-weight: 700;">Bilet doğrulama</div>
                                 <div style="font-size: 0.76rem; color: var(--text-muted);">Kapı turnike bilet sorgulama</div>
                             </div>
                         </a>
                         <a href="{{ url_for('my_tickets') }}" class="search-suggest-item">
-                            <span>&#127915;</span>
+                            <span>{{ ikon('bilet') }}</span>
                             <div>
-                                <div style="font-weight: 700;">Biletlerim &amp; Atomik İade</div>
+                                <div style="font-weight: 700;">Biletlerim ve iade</div>
                                 <div style="font-size: 0.76rem; color: var(--text-muted);">Kolay iptal ve anında ücret iadesi</div>
                             </div>
                         </a>
-                        {% if is_admin %}
+                        {% if is_staff %}
                             <a href="{{ url_for('report_view') }}" class="search-suggest-item">
-                                <span>&#128202;</span>
+                                <span>{{ ikon('grafik') }}</span>
                                 <div>
                                     <div style="font-weight: 700;">Ciro &amp; Doluluk Raporu</div>
                                     <div style="font-size: 0.76rem; color: var(--text-muted);">Grafikler + Excel uyumlu CSV indir</div>
                                 </div>
                             </a>
                         {% endif %}
+                        {% if is_staff %}
                         <a href="{{ url_for('manage_events_view') }}" class="search-suggest-item">
-                            <span>&#9881;</span>
+                            <span>{{ ikon('ayar') }}</span>
                             <div>
                                 <div style="font-weight: 700;">Organizatör Etkinlik Yönetimi</div>
                                 <div style="font-size: 0.76rem; color: var(--text-muted);">Yeni etkinlik &amp; bilet bölümü oluştur</div>
                             </div>
                         </a>
+                        {% endif %}
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <main class="main-content">
+    <main class="main-content" id="icerik" tabindex="-1">
         <div class="container">
             {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}
@@ -179,14 +191,14 @@
                             <div class="alert {% if category == 'success' %}alert-success{% else %}alert-danger{% endif %}">
                                 <div class="alert-body">
                                     <span class="alert-icon">
-                                        {% if category == 'success' %}&#10004;{% else %}&#9888;{% endif %}
+                                        {% if category == 'success' %}{{ ikon('onay') }}{% else %}{{ ikon('uyari') }}{% endif %}
                                     </span>
                                     <div>
                                         <strong>
                                             {% if category == 'success' %}
                                                 İşlem Başarılı
                                             {% else %}
-                                                Veritabanı Kural / Kısıtlama Uyarısı
+                                                İşlem Tamamlanamadı
                                             {% endif %}
                                         </strong>
                                         <div>{{ message }}</div>
@@ -203,25 +215,13 @@
         </div>
     </main>
 
-    <div class="prefooter-lime-strip">
-        <div class="container prefooter-inner">
-            <div>
-                ETKİNLİK BİLETVERSE • Konser, Tiyatro, Festival ve Sahne Etkinlikleri için Güvenli Bilet Platformu
-            </div>
-            <div class="prefooter-pill">
-                <span>&#9679;</span>
-                <span>Anında QR Bilet &amp; Güvenli İade</span>
-            </div>
-        </div>
-    </div>
-
     <footer class="footer">
         <div class="container footer-inner">
             <div>
-                <strong>Etkinlik Biletverse</strong> — Etkinlik ve Bilet Yönetim Platformu
+                <strong>BiletVerse</strong> — Etkinlik ve Bilet Yönetim Platformu
             </div>
             <div style="color: var(--text-muted);">
-                Numaralı Koltuk • Genel Giriş • Dijital QR Bilet • Canlı Doluluk
+                Numaralı Koltuk • Genel Giriş • Dijital QR Bilet • <a href="{{ url_for('photo_credits_view') }}">Fotoğraf kaynakları</a>
             </div>
         </div>
     </footer>
@@ -232,13 +232,26 @@
         const input = document.getElementById("globalSearchInput");
         const list = document.getElementById("globalSearchList");
 
+        // Arama açıkken arkadaki sayfa klavye ve ekran okuyucuya kapanır, kapanınca odak eski yerine döner.
+        let returnFocus = null;
+        function setPageInert(value) {
+            Array.from(document.body.children).forEach(function (el) {
+                if (el !== overlay && el.tagName !== "SCRIPT") el.inert = value;
+            });
+        }
+
         window.openGlobalSearch = function () {
+            if (!overlay.classList.contains("hidden")) return;
+            returnFocus = document.activeElement;
             overlay.classList.remove("hidden");
+            setPageInert(true);
             setTimeout(function () { input.focus(); }, 40);
         };
 
         window.closeGlobalSearch = function () {
             overlay.classList.add("hidden");
+            setPageInert(false);
+            if (returnFocus) returnFocus.focus();
         };
 
         window.filterGlobalSearch = function (val) {
@@ -248,6 +261,34 @@
                 const hay = item.getAttribute("data-q") || "";
                 item.classList.toggle("hidden", Boolean(q) && hay.indexOf(q) === -1);
             });
+            // Penceredeki liste birkaç öneridir; aramanın tamamı vitrinde yapılır.
+            allLink.classList.toggle("hidden", !q);
+            allLink.textContent = "Bütün etkinliklerde ara: " + (val || "").trim();
+            allLink.href = "{{ url_for('index') }}?" + new URLSearchParams({ ara: (val || "").trim() });
+        };
+        const allLink = document.getElementById("globalSearchAll");
+        document.getElementById("globalSearchInput").addEventListener("keydown", function (e) {
+            if (e.key === "Enter" && this.value.trim()) location.href = allLink.href;
+        });
+
+        /* Uzun liste: uyan öğelerin ilk "adim" tanesini gösterir, düğme sonrakileri açar.
+           ogeler() güncel sırayı, uyar(oge) süzgeci verir. Dönen işlev listeyi baştan çizer ve uyanların sayısını verir. */
+        window.longList = function (button, adim, ogeler, uyar) {
+            let sinir = adim;
+            function ciz() {
+                const uyanlar = ogeler().filter(function (o) { const ok = uyar(o); if (!ok) o.classList.add("hidden"); return ok; });
+                uyanlar.forEach(function (o, i) { o.classList.toggle("hidden", i >= sinir); });
+                button.classList.toggle("hidden", uyanlar.length <= sinir);
+                button.textContent = "Daha fazla göster (" + (uyanlar.length - sinir) + ")";
+                return uyanlar;
+            }
+            button.addEventListener("click", function () {
+                const ilkYeni = sinir;
+                sinir += adim;
+                const hedef = ciz()[ilkYeni].querySelector("a, button, select");
+                if (hedef) hedef.focus({ preventScroll: true });
+            });
+            return function () { sinir = adim; return ciz().length; };
         };
 
         document.addEventListener("keydown", function (e) {
@@ -265,7 +306,8 @@
                     method: "POST",
                     headers: {
                         "X-Requested-With": "fetch",
-                        "Accept": "application/json"
+                        "Accept": "application/json",
+                        "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]').content
                     }
                 });
                 const data = await resp.json();
@@ -275,13 +317,15 @@
                 }
                 if (data.ok) {
                     const isFav = Boolean(data.favori);
-                    btn.classList.toggle("active", isFav);
-                    if (btn.hasAttribute("data-label-mode")) {
-                        btn.innerHTML = isFav ? "&#9829; Favorilerimde" : "&#9825; Favorilere Ekle";
-                    } else {
-                        btn.innerHTML = isFav ? "&#9829;" : "&#9825;";
-                    }
-                    btn.title = isFav ? "Favorilerden Çıkar" : "Favorilere Ekle";
+                    // Aynı etkinlik sayfada birden çok kartta olabilir, hepsinin kalbi birlikte değişir.
+                    document.querySelectorAll('[data-fav="' + etkinlikId + '"]').forEach(function (b) {
+                        b.classList.toggle("active", isFav);
+                        if (b.hasAttribute("data-label-mode")) {
+                            b.querySelector("span").textContent = isFav ? "Favorilerimde" : "Favorilere Ekle";
+                        }
+                        b.setAttribute("aria-pressed", String(isFav));
+                        b.title = isFav ? "Favorilerden Çıkar" : "Favorilere Ekle";
+                    });
                     const badge = document.getElementById("navFavCount");
                     if (badge) {
                         badge.textContent = String(data.count || 0);

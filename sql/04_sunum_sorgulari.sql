@@ -1,4 +1,4 @@
-USE EtkinlikBiletDB;
+USE EtkinlikDB;
 SET QUOTED_IDENTIFIER ON;
 
 SELECT

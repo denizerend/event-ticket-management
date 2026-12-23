@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Doluluk tahmini — BiletVerse{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <h1 class="page-title">Doluluk tahmini</h1>
+        <p class="page-subtitle">Tiyatro oyununuz için salon, gün ve saat seçin. Yapay zeka modeli, benzer oyunların geçmişine bakarak salonun boş kalma riskini hesaplar.</p>
+    </div>
+</section>
+
+{% include "_yonetim_menu.html" %}
+
+<section class="panel">
+    <form method="GET" action="{{ url_for('occupancy_view') }}" class="occupancy-form">
+        <div class="form-group">
+            <label class="form-label" for="tahminMekan">Salon</label>
+            <select id="tahminMekan" name="mekan_id" class="form-select">
+                {% for m in mekanlar %}<option value="{{ m.MekanID }}" {% if mekan and m.MekanID == mekan.MekanID %}selected{% endif %}>{{ m.MekanAdi }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="tahminTur">Oyun türü</label>
+            <select id="tahminTur" name="tur" class="form-select">
+                {% for t in turler %}<option {% if t == tur %}selected{% endif %}>{{ t }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label class="form-label" for="tahminZaman">Gün ve saat</label>
+            <input type="datetime-local" id="tahminZaman" name="zaman" class="form-input" value="{{ zaman.strftime('%Y-%m-%dT%H:%M') }}" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Tahmin et</button>
+    </form>
+</section>
+
+{% if yaklasan is defined %}
+<section class="panel" aria-labelledby="yaklasanBaslik">
+    <h2 class="panel-title" id="yaklasanBaslik">Yaklaşan oyun ve müzikaller</h2>
+    {% if yaklasan %}
+    <div class="table-responsive">
+        <table class="data-table stack-table estimate-table">
+            <thead><tr><th>Etkinlik</th><th>Salon ve tarih</th><th>Boş kalma riski</th><th>Beklenen doluluk</th><th>Şu an satılan</th></tr></thead>
+            <tbody>
+                {% for s in yaklasan %}
+                <tr>
+                    <td data-label="Etkinlik"><strong>{{ s.etkinlik.EtkinlikAd }}</strong><br><a href="{{ url_for('occupancy_view', mekan_id=s.etkinlik.MekanID, tur=s.tur, zaman=s.etkinlik.BaslangicTarihi.strftime('%Y-%m-%dT%H:%M')) }}">Ayrıntı ve diğer saatler</a></td>
+                    <td data-label="Salon ve tarih">{{ s.etkinlik.MekanAdi }}<br><span class="form-hint">{{ s.etkinlik.BaslangicTarihi | tr_date }}</span></td>
+                    <td data-label="Boş kalma riski"><span class="risk-tag risk-{{ s.sonuc.sinif }}">{{ s.sonuc.risk_metni }}, {{ s.sonuc.seviye | lower }}</span></td>
+                    <td data-label="Beklenen doluluk" class="tabular">%{{ s.sonuc.doluluk }}</td>
+                    <td data-label="Şu an satılan" class="tabular">%{{ (s.etkinlik.DolulukOraniYuzde or 0) | round | int }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <p class="occupancy-note">Riski yüksek olan üsttedir. Tiyatro kategorisi yetişkin oyunu sayıldı; çocuk oyununda türü yukarıdan seçin.{% if yaklasan | selectattr('etkinlik.SimulasyonMu') | list %} Simülasyon etkinliklerinin satışları rastgeledir, tahminle karşılaştırmayın.{% endif %}</p>
+    {% else %}
+    <p class="occupancy-note">Tahmin verilebilen yaklaşan oyununuz yok.</p>
+    {% endif %}
+    {% if tahminsiz %}<p class="occupancy-note">{{ tahminsiz }} oyun ve müzikal daha var, ama salonlarının yeterli geçmişi olmadığı için onlara tahmin verilmiyor.</p>{% endif %}
+</section>
+{% endif %}
+
+{% if hata %}
+<section class="panel"><p class="occupancy-note" role="status">{{ hata }}</p></section>
+{% elif sonuc %}
+<section class="panel" aria-labelledby="tahminBaslik">
+    <h2 class="panel-title" id="tahminBaslik">{{ mekan.MekanAdi }}, {{ zaman | tr_date }}</h2>
+    <div class="occupancy-result">
+        <div>
+            <span class="occupancy-label">Boş kalma riski</span>
+            <strong class="occupancy-value risk-{{ sonuc.sinif }}">{{ sonuc.risk_metni }}</strong>
+            <span class="risk-tag risk-{{ sonuc.sinif }}">{{ sonuc.seviye }}</span>
+        </div>
+        <div>
+            <span class="occupancy-label">Beklenen doluluk</span>
+            <strong class="occupancy-value">%{{ sonuc.doluluk }}</strong>
+        </div>
+    </div>
+    <p class="occupancy-note">Salonun %70'inden azı dolarsa “boş kaldı” sayıyoruz. Bu salonda geçmişteki {{ gecmis.Adet }} {{ tur | lower }} oyununun {{ gecmis.Bos }} tanesi boş kaldı; oyunların yarısı %{{ gecmis.Alt }} ile %{{ gecmis.Ust }} arasında doldu.</p>
+    {% if uyari %}<p class="occupancy-note is-warning">{{ uyari }}</p>{% endif %}
+</section>
+
+<div class="occupancy-grid">
+    {% if secenekler %}
+    <section class="panel">
+        <h2 class="panel-title">Aynı hafta içindeki diğer saatler</h2>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead><tr><th>Gün ve saat</th><th>Boş kalma riski</th></tr></thead>
+                <tbody>
+                    {% for s in secenekler %}
+                    <tr {% if s.zaman == zaman %}class="is-current"{% endif %}>
+                        <td>{% if s.zaman == zaman %}{{ s.zaman | tr_date }}{% else %}<a href="{{ url_for('occupancy_view', mekan_id=mekan.MekanID, tur=tur, zaman=s.zaman.strftime('%Y-%m-%dT%H:%M')) }}">{{ s.zaman | tr_date }}</a>{% endif %}<br><span class="form-hint">{{ s.gun }}{% if s.zaman == zaman %}, seçtiğiniz{% endif %}</span></td>
+                        <td><span class="risk-tag risk-{{ s.sinif }}">{{ s.risk_metni }}, {{ s.seviye | lower }}</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="form-hint">Salonun en sık kullandığı saatler. Birkaç puanlık fark önemsizdir.</p>
+    </section>
+    {% endif %}
+
+    <section class="panel">
+        <h2 class="panel-title">Aylara göre ortalama doluluk</h2>
+        <div class="column-chart" role="img" aria-label="Bu salonda aylara göre ortalama doluluk. Değerler aşağıdaki tabloda.">
+            {% set en_yuksek = aylar | map(attribute='Ortalama') | max %}
+            {% for a in aylar %}
+            <div class="column-slot" tabindex="0">
+                <div class="column-tip"><strong>%{{ a.Ortalama }} dolu</strong>{{ a.ad }}, {{ a.Adet }} oyun</div>
+                <div class="column-plot">
+                    {% if a.Ortalama == en_yuksek %}<span class="column-peak tabular" style="top: auto; bottom: calc({{ a.Ortalama }}% + 0.2rem);">%{{ a.Ortalama }}</span>{% endif %}
+                    <div class="column-bar" style="height: {{ a.Ortalama }}%;"></div>
+                </div>
+                <span class="column-label">{{ a.ad[:3] }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        <details class="chart-table">
+            <summary>Tablo olarak göster</summary>
+            <table class="data-table">
+                <thead><tr><th>Ay</th><th>Oyun</th><th>Boş kalan</th><th>Ortalama doluluk</th></tr></thead>
+                <tbody>{% for a in aylar %}<tr><td>{{ a.ad }}</td><td class="tabular">{{ a.Adet }}</td><td class="tabular">{{ a.Bos }}</td><td class="tabular">%{{ a.Ortalama }}</td></tr>{% endfor %}</tbody>
+            </table>
+        </details>
+    </section>
+</div>
+{% endif %}
+
+<section class="panel occupancy-trust">
+    <h2 class="panel-title">Tahmin ne kadar güvenilir?</h2>
+    <p>Model, İstanbul Şehir Tiyatroları'nın {{ model.ilk_yil }}–{{ model.son_yil }} arasındaki {{ '{:,}'.format(model.egitim_sayisi).replace(',', '.') }} gösterimiyle eğitildi. Önce, eğitimde görmediği üç sezonda denendi:</p>
+    <ul>
+        {% for ad, s in model.sinama.seviye.items() %}<li>Riski <strong>{{ ad | lower }}</strong> dediği {{ '{:,}'.format(s.adet).replace(',', '.') }} oyunun %{{ s.bos_yuzde }} kadarı boş kaldı.</li>{% endfor %}
+        <li>Doluluk tahmini ortalama {{ model.sinama.hata | string | replace('.', ',') }} puan yanıldı. Her oyuna aynı sayıyı söylemek {{ model.sinama.hata_tek_sayi | string | replace('.', ',') }} puan yanılıyordu.</li>
+    </ul>
+    {% set y = model.sinama.yeni_salon %}
+    <p>Geçmişi olmayan salona tahmin verilmez. Bütün salonlardan öğrenen genel bir tahmin denendi, ama görmediği salonlarda işe yaramadı: düşük riskli dediği oyunların %{{ y.dusuk_bos_yuzde }} kadarı boş kaldı, doluluk hatası da ({{ y.hata | string | replace('.', ',') }} puan) her oyuna aynı sayıyı söylemekle ({{ y.hata_tek_sayi | string | replace('.', ',') }} puan) neredeyse aynıydı. Sonucu en çok salonun kendisi belirliyor: boş kalma oranı salona göre %{{ y.en_az_bos }} ile %{{ y.en_cok_bos }} arasında değişiyor.</p>
+    <p>Model bilet fiyatını, oyuncuları ve reklamı bilmez. Belediye tiyatrolarının uygun fiyatlı biletleriyle öğrendiği için özel oyunlarda sonuç farklı olabilir. Salgın ve deprem dönemleri hesaba katılmadı.</p>
+    <p class="form-hint">Veri: <a href="https://data.ibb.gov.tr/dataset/sehir-tiyatrolari-veri-seti" target="_blank" rel="noopener noreferrer">İBB Açık Veri Portalı, Şehir Tiyatroları Veri Seti</a>. <a href="https://creativecommons.org/licenses/by/4.0/deed.tr" target="_blank" rel="noopener noreferrer">Atıf 4.0 Uluslararası (CC BY 4.0)</a> kapsamında lisanslanan kamu sektörü bilgilerini içerir.</p>
+</section>
+{% endblock %}

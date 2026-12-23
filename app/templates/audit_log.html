@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}İşlem Geçmişi — BiletVerse{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <h1 class="page-title">İşlem geçmişi</h1>
+        <p class="page-subtitle">Kim, neyi, ne zaman değiştirdi. Kayıtları SQL Server tetikleyicileri yazar.</p>
+    </div>
+</section>
+{% include "_yonetim_menu.html" %}
+<nav class="filter-pills" aria-label="Kayıt türü" style="margin-bottom: 1rem;">
+    <a href="{{ url_for('audit_log_view') }}" class="filter-pill {% if not tablo %}active{% endif %}">Hepsi</a>
+    {% for kod, ad in tablolar.items() %}
+        <a href="{{ url_for('audit_log_view', tablo=kod) }}" class="filter-pill {% if tablo == kod %}active{% endif %}">{{ ad }}</a>
+    {% endfor %}
+</nav>
+<section class="table-card">
+    {% if kayitlar %}
+    <div class="table-responsive">
+        <table class="data-table stack-table">
+            <thead><tr><th>Tarih</th><th>Kayıt</th><th>İşlem</th><th>Eski &rarr; Yeni</th><th>Yapan</th></tr></thead>
+            <tbody>
+                {% for k in kayitlar %}
+                    <tr>
+                        <td data-label="Tarih" class="tabular">{{ k.IslemTarihi | tr_datetime_short }}</td>
+                        <td data-label="Kayıt"><strong>{{ tablolar.get(k.TabloAdi, k.TabloAdi) }} #{{ k.KayitID }}</strong><br>{{ k.KayitAdi or '' }}</td>
+                        <td data-label="İşlem">{{ islemler.get(k.Islem, k.Islem) }}</td>
+                        <td data-label="Eski / Yeni" class="tabular">{% if k.EskiDeger %}{{ k.EskiDeger }} &rarr; {% endif %}{{ k.YeniDeger or '—' }}</td>
+                        <td data-label="Yapan">{{ k.Yapan or 'Oturumsuz veya SQL' }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <div class="empty-state"><p>Bu türde kayıt yok. Kayıtlar, özellik eklendikten sonraki işlemlerle birlikte oluşur.</p></div>
+    {% endif %}
+</section>
+{% if sayfa_sayisi > 1 %}
+<nav class="inline-form" aria-label="Sayfalar" style="justify-content: center; margin-top: 1rem;">
+    {% if sayfa > 1 %}<a class="btn btn-ghost btn-sm" href="{{ url_for('audit_log_view', tablo=tablo or None, sayfa=sayfa - 1) }}">&larr; Yeni</a>{% endif %}
+    <span class="tabular">{{ sayfa }} / {{ sayfa_sayisi }}</span>
+    {% if sayfa < sayfa_sayisi %}<a class="btn btn-ghost btn-sm" href="{{ url_for('audit_log_view', tablo=tablo or None, sayfa=sayfa + 1) }}">Eski &rarr;</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

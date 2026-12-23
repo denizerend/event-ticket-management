@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Fotoğraf kaynakları — BiletVerse{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <h1 class="page-title">Fotoğraf kaynakları</h1>
+        <p class="page-subtitle">Etkinliklerdeki {{ fotograflar|length }} fotoğraf Wikimedia Commons'tan, serbest lisansla alındı. Hepsi kırpıldı ve küçültüldü. Fotoğraftaki kişilerin bu siteyle bir bağı yoktur; etkinlikler simülasyondur.</p>
+    </div>
+</section>
+<section class="table-card">
+    <div class="table-responsive">
+        <table class="data-table stack-table credit-table">
+            <thead><tr><th>Etkinlik</th><th>Fotoğrafı çeken</th><th>Lisans</th><th>Kaynak</th></tr></thead>
+            <tbody>
+                {% for f in fotograflar %}
+                <tr>
+                    <td data-label="Etkinlik"><a href="{{ url_for('event_detail_view', etkinlik_id=f.EtkinlikID) }}">{{ f.EtkinlikAd }}</a></td>
+                    <td data-label="Fotoğrafı çeken">{{ f.Yazar }}</td>
+                    <td data-label="Lisans">{% if f.LisansUrl %}<a href="{{ f.LisansUrl }}" target="_blank" rel="noopener noreferrer">{{ f.Lisans }}</a>{% else %}{{ f.Lisans }}{% endif %}</td>
+                    <td data-label="Kaynak"><a href="{{ f.KaynakUrl }}" target="_blank" rel="noopener noreferrer" aria-label="{{ f.EtkinlikAd }} fotoğrafının Wikimedia Commons sayfası">Wikimedia Commons</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

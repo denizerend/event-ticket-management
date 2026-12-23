@@ -12,7 +12,7 @@
     </div>
     <div>
         <a href="{{ url_for('my_tickets') }}" class="btn btn-ghost">
-            &larr; Tüm Biletler
+            &larr; Biletlerim
         </a>
     </div>
 </section>
@@ -21,12 +21,13 @@
     <form method="GET" action="{{ url_for('verify_ticket_view') }}" class="verify-search-form">
         <input type="text"
                name="kod"
+               aria-label="Bilet kodu"
                value="{{ kod }}"
                class="form-input mono"
                placeholder="BiletKodu (UUID) girin veya yapıştırın — örn: 6F9619FF-8B86-D011-B42D-00C04FC964FF"
                required>
         <button type="submit" class="btn btn-primary">
-            &#128270; Bileti Doğrula
+            {{ ikon('ara') }} Bileti Doğrula
         </button>
         {% if kod %}
             <a href="{{ url_for('verify_ticket_view') }}" class="btn btn-ghost">Temizle</a>
@@ -36,18 +37,30 @@
 
 {% if kod %}
     {% if ticket %}
-        {% set is_valid = (ticket.Durum == 'AKTIF' and ticket.EtkinlikDurum == 'AKTIF') %}
-        <section class="verify-result-card {% if is_valid %}valid{% elif ticket.Durum == 'IPTAL' %}invalid{% else %}warning{% endif %}">
+        {% set is_valid = (ticket.Durum == 'AKTIF' and ticket.EtkinlikDurum == 'AKTIF' and not ticket.EtkinlikBitti and not ticket.KullanimTarihi) %}
+        <section class="verify-result-card {% if is_valid %}valid{% elif ticket.Durum == 'IPTAL' or ticket.KullanimTarihi %}invalid{% else %}warning{% endif %}">
             <div class="verify-banner">
                 <div>
                     {% if is_valid %}
-                        <div class="verify-status-title">&#10004; GEÇERLİ BİLET — KAPI GİRİŞİ ONAYLANDI</div>
-                        <div class="verify-status-sub">Bu bilet aktif durumdadır ve ödemesi tamamlanmıştır.</div>
+                        <div class="verify-status-title">{{ ikon('onay') }} GEÇERLİ BİLET</div>
+                        <div class="verify-status-sub">Bu bilet aktif durumdadır ve henüz kullanılmamıştır.{% if not ticket.BugunMu %} <strong>Dikkat:</strong> etkinlik bugün değil.{% endif %}</div>
+                        {% if can_check_in %}
+                            <form method="POST" action="{{ url_for('check_in_action') }}" style="margin-top: 0.75rem;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="kod" value="{{ ticket.BiletKodu }}">
+                                <button type="submit" class="btn btn-emerald">{{ ikon('onay') }} Girişi Onayla (Tek Kullanımlık)</button>
+                            </form>
+                        {% endif %}
                     {% elif ticket.Durum == 'IPTAL' %}
-                        <div class="verify-status-title">&#10006; GİRİŞ REDDEDİLDİ — İPTAL / İADE EDİLMİŞ BİLET</div>
+                        <div class="verify-status-title">{{ ikon('red') }} GİRİŞ REDDEDİLDİ — İPTAL / İADE EDİLMİŞ BİLET</div>
                         <div class="verify-status-sub">Bu bilet iptal edilmiş ve ücret iadesi gerçekleştirilmiştir.</div>
+                    {% elif ticket.KullanimTarihi %}
+                        <div class="verify-status-title">{{ ikon('red') }} GİRİŞ REDDEDİLDİ — BİLET DAHA ÖNCE KULLANILDI</div>
+                        <div class="verify-status-sub">Bu biletle {{ ticket.KullanimTarihi | tr_datetime_short }} tarihinde giriş yapılmıştır.</div>
+                    {% elif ticket.EtkinlikBitti %}
+                        <div class="verify-status-title">{{ ikon('uyari') }} ETKİNLİK SONA ERDİ</div>
+                        <div class="verify-status-sub">Bu biletin etkinliği {{ ticket.BitisTarihi | tr_datetime_short }} tarihinde sona ermiştir.</div>
                     {% else %}
-                        <div class="verify-status-title">&#9888; ETKİNLİK AKTİF DEĞİL ({{ ticket.EtkinlikDurum }})</div>
+                        <div class="verify-status-title">{{ ikon('uyari') }} ETKİNLİK AKTİF DEĞİL ({{ ticket.EtkinlikDurum }})</div>
                         <div class="verify-status-sub">Bilet kaydı mevcuttur ancak bağlı olduğu etkinliğin durumu <code>{{ ticket.EtkinlikDurum }}</code> olarak işaretlenmiştir.</div>
                     {% endif %}
                 </div>
@@ -77,33 +90,37 @@
                         <strong>{{ ticket.MekanAdi }} ({{ ticket.Sehir }})</strong>
                         <div style="font-size: 0.76rem; color: var(--text-muted);">{{ ticket.Adres }}</div>
                     </div>
+                    {% if show_details %}
                     <div>
                         <span class="price-label">Müşteri Bilgisi</span>
                         <strong>{{ ticket.AdSoyad }}</strong>
                         <div style="font-size: 0.76rem; color: var(--text-muted);">{{ ticket.Eposta }}</div>
                     </div>
+                    {% endif %}
                     <div>
                         <span class="price-label">Bilet Bölümü &amp; Koltuk</span>
                         <strong>{{ ticket.BolumAdi }}</strong>
                         <div style="margin-top: 0.25rem;">
                             {% if ticket.BlokAd and ticket.SiraNo is not none and ticket.KoltukNo is not none %}
-                                <span class="seat-chip">&#128186; {{ ticket.BlokAd }} • Sıra {{ ticket.SiraNo }} • No {{ ticket.KoltukNo }}</span>
+                                <span class="seat-chip">{{ ikon('koltuk') }} {{ ticket.BlokAd }} • Sıra {{ ticket.SiraNo | row_letter }} • No {{ ticket.KoltukNo }}</span>
                             {% else %}
-                                <span class="seat-chip quota">&#9889; Kontenjanlı Genel Giriş</span>
+                                <span class="seat-chip quota">{{ ikon('kisiler') }} Kontenjanlı Genel Giriş</span>
                             {% endif %}
                         </div>
                     </div>
+                    {% if show_details %}
                     <div>
                         <span class="price-label">Tutar &amp; Ödeme Durumu</span>
                         <strong>{{ ticket.SatisFiyati | tr_money }} ₺ ({{ ticket.OdemeYontemi | payment_label }})</strong>
                         <div style="margin-top: 0.25rem;">
                             {% if ticket.OdemeDurumu == 'TAMAMLANDI' %}
-                                <span class="badge badge-tamamlandi">TAMAMLANDI</span>
+                                <span class="badge badge-tamamlandi">Ödendi</span>
                             {% else %}
-                                <span class="badge badge-iade">{{ ticket.OdemeDurumu }}</span>
+                                <span class="badge badge-iade">{{ ticket.OdemeDurumu | status_label }}</span>
                             {% endif %}
                         </div>
                     </div>
+                    {% endif %}
                 </div>
             </div>
         </section>
@@ -111,7 +128,7 @@
         <section class="verify-result-card invalid">
             <div class="verify-banner">
                 <div>
-                    <div class="verify-status-title">&#10006; GEÇERSİZ BİLET KODU — KAYIT BULUNAMADI</div>
+                    <div class="verify-status-title">{{ ikon('red') }} GEÇERSİZ BİLET KODU — KAYIT BULUNAMADI</div>
                     <div class="verify-status-sub">
                         Girilen <code>{{ kod }}</code> koduna sahip bir bilet bulunamadı veya kod formatı geçersiz.
                     </div>
@@ -121,6 +138,7 @@
     {% endif %}
 {% endif %}
 
+{% if sample_active or sample_cancelled %}
 <section class="panel" style="margin-top: 1.5rem;">
     <h2 class="panel-title">
         <span>Sunum İçin Hızlı Doğrulama Örnekleri</span>
@@ -156,4 +174,5 @@
         {% endfor %}
     </div>
 </section>
+{% endif %}
 {% endblock %}

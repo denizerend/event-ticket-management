@@ -12,7 +12,7 @@
     </div>
     <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
         <a href="{{ url_for('verify_ticket_view') }}" class="btn btn-ghost">
-            &#128270; QR / Kod Doğrula
+            {{ ikon('ara') }} QR / Kod Doğrula
         </a>
         <a href="{{ url_for('buy_ticket_view', kullanici_id=selected_kullanici_id) if selected_kullanici_id else url_for('buy_ticket_view') }}"
            class="btn btn-primary">
@@ -24,11 +24,13 @@
 <section class="filter-bar" style="flex-direction: column; align-items: stretch;" aria-label="Müşteri Arama ve Filtresi">
     <div class="toolbar-top">
         <div class="search-box-wrap">
-            <span class="search-icon">&#128269;</span>
+            <span class="search-icon">{{ ikon('ara') }}</span>
             <input type="search"
                    id="customerSearchInput"
+                   aria-label="Biletlerde ara"
                    class="form-input search-input"
-                   placeholder="Müşteri adı, e-posta, etkinlik veya bilet kodu (UUID) ara..."
+                   placeholder="{% if is_admin %}Müşteri adı, etkinlik veya bilet kodu ara...{% else %}Etkinlik, mekan veya bilet kodu ara...{% endif %}"
+                   value="{{ ara }}"
                    autocomplete="off">
         </div>
         <button type="button" id="clearCustomerSearchBtn" class="btn btn-ghost btn-sm hidden">
@@ -36,7 +38,7 @@
         </button>
     </div>
 
-    <div class="filter-pills" id="customerFilterPills">
+    <div class="filter-pills{% if not is_admin %} hidden{% endif %}" id="customerFilterPills">
         <a href="{{ url_for('my_tickets', kullanici_id='all') }}"
            class="filter-pill {% if selected_kullanici_id is none %}active{% endif %}"
            data-all-pill="1">
@@ -55,16 +57,19 @@
     </div>
 
     <div class="tabular" style="display: flex; gap: 0.9rem; font-size: 0.82rem; color: var(--text-muted); flex-wrap: wrap; padding-top: 0.65rem; border-top: 1px solid var(--border-subtle);">
-        <span>Aktif: <strong id="liveAktifCount" style="color: #6ee7b7;">{{ aktif_sayi }}</strong></span>
-        <span>İptal: <strong id="liveIptalCount" style="color: #fca5a5;">{{ iptal_sayi }}</strong></span>
-        <span>Aktif Toplam: <strong id="liveAktifTotal" style="color: var(--text-primary);">{{ aktif_tutar | tr_money }} ₺</strong></span>
+        <span>Aktif: <strong id="liveAktifCount" style="color: #6ee7b7;">{{ ozet.Aktif }}</strong></span>
+        <span>İptal: <strong id="liveIptalCount" style="color: #fca5a5;">{{ ozet.Iptal }}</strong></span>
+        <span>Aktif Toplam: <strong id="liveAktifTotal" style="color: var(--text-primary);">{{ ozet.Tutar | tr_money }} ₺</strong></span>
     </div>
+    {% if is_admin and selected_kullanici_id is none %}
+    <p class="form-hint" id="ticketLimitNote" style="margin: 0.6rem 0 0;">{% if ara %}“{{ ara }}” araması: {{ ozet.Toplam }} bilet bulundu{% else %}Toplam {{ ozet.Toplam }} bilet var{% endif %}{% if ozet.Toplam > tickets|length %}, son {{ tickets|length }} tanesi listeleniyor{% endif %}. Bütün biletlerde aramak için yazıp Enter'a basın.</p>
+    {% endif %}
 </section>
 
 <section class="table-card">
     {% if tickets %}
     <div class="table-responsive">
-        <table class="data-table">
+        <table class="data-table stack-table">
             <thead>
                 <tr>
                     <th>#ID &amp; Bilet Kodu</th>
@@ -80,23 +85,24 @@
             <tbody>
                 {% for t in tickets %}
                     {% set is_active = (t.Durum == 'AKTIF') %}
+                    {% set can_change = is_active and not t.BasladiMi and not t.KullanimTarihi %}
                     {% if t.BlokAd and t.SiraNo is not none and t.KoltukNo is not none %}
-                        {% set seat_label = t.BlokAd ~ ' • Sıra ' ~ t.SiraNo ~ ' • No ' ~ t.KoltukNo %}
+                        {% set seat_label = t.BlokAd ~ ' • Sıra ' ~ (t.SiraNo | row_letter) ~ ' • No ' ~ t.KoltukNo %}
                     {% else %}
-                        {% set seat_label = 'Kontenjan (Genel Giriş / Koltuksuz)' %}
+                        {% set seat_label = 'Genel giriş' %}
                     {% endif %}
                     <tr class="ticket-row {% if not is_active %}row-cancelled{% endif %}"
                         data-durum="{{ t.Durum }}"
                         data-fiyat="{{ t.SatisFiyati or 0 }}"
                         data-row-search="{{ (t.AdSoyad ~ ' ' ~ t.EtkinlikAd ~ ' ' ~ t.MekanAdi ~ ' ' ~ t.BolumAdi ~ ' ' ~ t.BiletKodu ~ ' #' ~ t.BiletID)|lower }}">
-                        <td>
+                        <td data-label="Bilet">
                             <div style="font-weight: 800; color: var(--text-primary); margin-bottom: 0.25rem;" class="mono">
                                 #{{ t.BiletID }}
                             </div>
                             <span class="uuid-chip" title="{{ t.BiletKodu }}">{{ t.BiletKodu }}</span>
                         </td>
 
-                        <td>
+                        <td data-label="Müşteri">
                             <div style="font-weight: 700; color: var(--text-primary);">{{ t.AdSoyad }}</div>
                             <div style="font-size: 0.76rem; color: var(--text-dim);">
                                 {{ t.SatisTarihi | tr_datetime_short }}
@@ -104,32 +110,32 @@
                             {% set tr_info = transfer_map.get(t.BiletID) %}
                             {% if tr_info %}
                                 <div class="transfer-chip" title="{{ tr_info.TransferNotu or 'Bilet devredildi' }}">
-                                    &#8644; {{ tr_info.GonderenAd }} &rarr; {{ tr_info.AliciAd }}
+                                    {{ ikon('devir') }} {{ tr_info.GonderenAd }} &rarr; {{ tr_info.AliciAd }}
                                 </div>
                             {% endif %}
                         </td>
 
-                        <td>
+                        <td data-label="Etkinlik">
                             <div style="font-weight: 700; color: var(--text-primary);">{{ t.EtkinlikAd }}</div>
                             <div style="font-size: 0.78rem; color: var(--text-muted);">{{ t.MekanAdi }}</div>
                         </td>
 
-                        <td>
+                        <td data-label="Bölüm">
                             <div style="font-weight: 600; color: var(--text-secondary); margin-bottom: 0.3rem;">
                                 {{ t.BolumAdi }}
                             </div>
                             {% if t.BlokAd and t.SiraNo is not none and t.KoltukNo is not none %}
                                 <span class="seat-chip">
-                                    &#128186; {{ t.BlokAd }} &bull; Sıra {{ t.SiraNo }} &bull; No {{ t.KoltukNo }}
+                                    {{ ikon('koltuk') }} {{ t.BlokAd }} &bull; Sıra {{ t.SiraNo | row_letter }} &bull; No {{ t.KoltukNo }}
                                 </span>
                             {% else %}
                                 <span class="seat-chip quota">
-                                    &#9889; Kontenjan (Koltuksuz)
+                                    {{ ikon('kisiler') }} Kontenjan (Koltuksuz)
                                 </span>
                             {% endif %}
                         </td>
 
-                        <td class="tabular" style="font-weight: 800; color: #ffffff; white-space: nowrap;">
+                        <td data-label="Fiyat" class="tabular" style="font-weight: 800; color: #ffffff; white-space: nowrap;">
                             <div>{{ t.SatisFiyati | tr_money }} ₺</div>
                             {% set camp_info = campaign_map.get(t.BiletID) %}
                             {% if camp_info %}
@@ -140,28 +146,30 @@
                             {% endif %}
                         </td>
 
-                        <td>
+                        <td data-label="Ödeme">
                             <div style="font-size: 0.79rem; font-weight: 600; margin-bottom: 0.25rem;">
                                 {{ t.OdemeYontemi | payment_label }}
                             </div>
                             {% if t.OdemeDurumu == 'TAMAMLANDI' %}
-                                <span class="badge badge-tamamlandi">TAMAMLANDI</span>
+                                <span class="badge badge-tamamlandi">Ödendi</span>
                             {% elif t.OdemeDurumu == 'IADE_EDILDI' %}
-                                <span class="badge badge-iade">IADE_EDILDI</span>
+                                <span class="badge badge-iade">İade edildi</span>
                             {% else %}
-                                <span class="badge badge-neutral">{{ t.OdemeDurumu or '-' }}</span>
+                                <span class="badge badge-neutral">{{ t.OdemeDurumu | status_label }}</span>
                             {% endif %}
                         </td>
 
-                        <td>
-                            {% if is_active %}
-                                <span class="badge badge-aktif">AKTIF</span>
+                        <td data-label="Durum">
+                            {% if t.KullanimTarihi %}
+                                <span class="badge badge-neutral" title="{{ t.KullanimTarihi | tr_datetime_short }}">KULLANILDI</span>
+                            {% elif is_active %}
+                                <span class="badge badge-aktif">Aktif</span>
                             {% else %}
-                                <span class="badge badge-iptal">IPTAL</span>
+                                <span class="badge badge-iptal">İptal edildi</span>
                             {% endif %}
                         </td>
 
-                        <td>
+                        <td data-label="İşlem">
                             <div style="display: flex; gap: 0.45rem; align-items: center; flex-wrap: wrap;">
                                 <button type="button"
                                         class="btn btn-ghost btn-sm"
@@ -175,12 +183,12 @@
                                         data-fiyat="{{ t.SatisFiyati | tr_money }} ₺"
                                         data-tarih="{{ t.SatisTarihi | tr_datetime_short }}"
                                         data-durum="{{ t.Durum }}"
-                                        data-odeme="{{ t.OdemeDurumu or '-' }}"
+                                        data-odeme="{{ t.OdemeDurumu | status_label }}"
                                         onclick="openTicketModal(this)">
-                                    &#9638; Dijital QR
+                                    {{ ikon('qr') }} Dijital QR
                                 </button>
 
-                                {% if is_active %}
+                                {% if can_change %}
                                     <button type="button"
                                             class="btn btn-ghost btn-sm"
                                             data-bilet-id="{{ t.BiletID }}"
@@ -188,12 +196,12 @@
                                             data-sahip="{{ t.AdSoyad }}"
                                             data-sahip-id="{{ t.KullaniciID }}"
                                             onclick="openTransferModal(this)">
-                                        &#127873; Hediye / Devret
+                                        {{ ikon('hediye') }} Hediye / Devret
                                     </button>
 
                                     <form method="POST"
                                           action="{{ url_for('cancel_ticket_view', bilet_id=t.BiletID) }}"
-                                          onsubmit="return confirm('Bilet #{{ t.BiletID }} iptal edilerek ödeme iade edilecek ve kontenjan/koltuk boşa çıkarılacaktır. Onaylıyor musunuz?');">
+                                          onsubmit="return confirm('Bilet #{{ t.BiletID }} iptal edilerek ödeme iade edilecek ve kontenjan/koltuk boşa çıkarılacaktır. Onaylıyor musunuz?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                         {% if selected_kullanici_id %}
                                             <input type="hidden" name="kullanici_id" value="{{ selected_kullanici_id }}">
                                         {% endif %}
@@ -201,7 +209,7 @@
                                             İptal &amp; İade
                                         </button>
                                     </form>
-                                {% else %}
+                                {% elif not is_active %}
                                     <span class="mono" style="font-size: 0.73rem; color: var(--text-dim);">
                                         İade Edildi
                                     </span>
@@ -225,7 +233,7 @@
     <div class="digital-ticket-modal">
         <div class="ticket-modal-head">
             <div>
-                <div class="page-eyebrow" style="margin-bottom: 0.15rem;">DİJİTAL GİRİŞ BİLETİ • ETKİNLİK BİLETVERSE</div>
+                <div class="page-eyebrow" style="margin-bottom: 0.15rem;">DİJİTAL GİRİŞ BİLETİ • BiletVerse</div>
                 <h3 id="modalEventTitle" style="margin: 0; font-size: 1.25rem;">-</h3>
             </div>
             <button type="button" class="alert-close" onclick="closeTicketModal()" aria-label="Kapat">&times;</button>
@@ -234,7 +242,7 @@
         <div class="ticket-modal-body">
             <div class="ticket-qr-frame">
                 <img id="modalQrImg" src="" alt="Bilet QR Kodu" class="ticket-qr-svg">
-                <span id="modalStatusBadge" class="badge badge-aktif">AKTIF</span>
+                <span id="modalStatusBadge" class="badge badge-aktif">Aktif</span>
             </div>
 
             <div class="ticket-info-grid">
@@ -300,7 +308,7 @@
             <button type="button" class="alert-close" onclick="closeTransferModal()" aria-label="Kapat">&times;</button>
         </div>
 
-        <form id="transferForm" method="POST" action="" style="padding-top: 1.1rem;">
+        <form id="transferForm" method="POST" action="" style="padding-top: 1.1rem;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             {% if selected_kullanici_id %}
                 <input type="hidden" name="return_kullanici_id" value="{{ selected_kullanici_id }}">
             {% endif %}
@@ -313,11 +321,13 @@
 
             <div class="form-group" style="margin-bottom: 0.95rem;">
                 <label class="form-label" for="transferRecipientSelect">Yeni Bilet Sahibi (Alıcı)</label>
-                <select id="transferRecipientSelect" name="alici_kullanici_id" class="form-select" required>
-                    {% for c in customers %}
-                        <option value="{{ c.KullaniciID }}">{{ c.AdSoyad }} ({{ c.Eposta }})</option>
-                    {% endfor %}
-                </select>
+                <input type="email" id="transferRecipientSelect" name="alici_eposta" class="form-input"
+                       list="aliciListesi" placeholder="Alıcının kayıtlı e-posta adresi" maxlength="100" required>
+                {% if is_admin %}
+                    <datalist id="aliciListesi">
+                        {% for c in customers %}<option value="{{ c.Eposta }}">{{ c.AdSoyad }}</option>{% endfor %}
+                    </datalist>
+                {% endif %}
             </div>
 
             <div class="form-group" style="margin-bottom: 1.15rem;">
@@ -394,21 +404,13 @@
 
     window.openTransferModal = function (btn) {
         const biletId = btn.getAttribute("data-bilet-id");
-        const sahipId = btn.getAttribute("data-sahip-id");
         document.getElementById("transferModalTitle").textContent = "Bilet #" + biletId + " Devret / Hediye Et";
         document.getElementById("transferEventName").textContent = btn.getAttribute("data-etkinlik");
         document.getElementById("transferCurrentOwner").textContent = btn.getAttribute("data-sahip");
         document.getElementById("transferNoteInput").value = "";
         transferForm.action = "/bilet/" + biletId + "/transfer";
 
-        let firstValid = null;
-        Array.from(transferRecipientSelect.options).forEach(function (opt) {
-            const isSame = opt.value === sahipId;
-            opt.disabled = isSame;
-            if (!isSame && firstValid === null) firstValid = opt.value;
-        });
-        if (firstValid !== null) transferRecipientSelect.value = firstValid;
-
+        transferRecipientSelect.value = "";
         transferModal.classList.remove("hidden");
     };
 
@@ -471,6 +473,7 @@
                 }
             });
 
+            if (document.getElementById("ticketLimitNote")) return;   // sayılar listeyi değil bütün biletleri anlatıyor
             if (aktifEl) aktifEl.textContent = String(aktifCount);
             if (iptalEl) iptalEl.textContent = String(iptalCount);
             if (totalEl) totalEl.textContent = formatMoneyTR(aktifSum);
@@ -482,11 +485,17 @@
                 const visiblePills = custPills.filter(function (p) { return !p.classList.contains("hidden"); });
                 if (visiblePills.length === 1) {
                     window.location.href = visiblePills[0].href;
+                } else if (document.getElementById("ticketLimitNote")) {
+                    window.location.href = location.pathname + "?" + new URLSearchParams({ ara: searchInput.value.trim() });
                 }
             }
         });
         if (clearBtn) {
             clearBtn.addEventListener("click", function () {
+                if (new URLSearchParams(location.search).get("ara")) {
+                    window.location.href = location.pathname;
+                    return;
+                }
                 searchInput.value = "";
                 applyCustomerSearch();
                 searchInput.focus();

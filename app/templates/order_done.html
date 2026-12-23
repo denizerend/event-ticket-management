@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Biletiniz Hazır — BiletVerse{% endblock %}
+
+{% block content %}
+{% set ilk = biletler[0] %}
+<section class="order-done">
+    <div class="order-done-head">
+        <span class="order-done-tick" aria-hidden="true">✓</span>
+        <h1 class="page-title">{{ 'Biletiniz hazır' if biletler|length == 1 else biletler|length ~ ' biletiniz hazır' }}</h1>
+        <p class="page-subtitle">
+            {% if baskasi_adina %}{{ ilk.AdSoyad }} adına alındı. {% endif %}Girişte QR kodu göstermeniz yeterli.
+        </p>
+    </div>
+
+    <div class="panel">
+        <h2 class="event-title" style="font-size: 1.25rem;">{{ ilk.EtkinlikAd }}</h2>
+        <p class="page-subtitle" style="margin: 0.35rem 0 0;">{{ ilk.BaslangicTarihi | tr_date }} • {{ ilk.MekanAdi }}{% if door_time(ilk) %}<br>Kapı açılışı {{ door_time(ilk) }}{% endif %}</p>
+
+        <ul class="order-tickets">
+            {% for t in biletler %}
+                <li>
+                    <img src="{{ url_for('ticket_qr_svg', bilet_kodu=t.BiletKodu) }}" alt="Bilet {{ t.BiletID }} QR kodu" width="116" height="116">
+                    <div>
+                        <strong>{{ t.BolumAdi }}</strong>
+                        <span>{% if t.KoltukNo %}Sıra {{ t.SiraNo | row_letter }}, Koltuk {{ t.KoltukNo }}{% else %}Genel giriş{% endif %}</span>
+                        <span class="tabular">{{ t.SatisFiyati | tr_money }} ₺</span>
+                        <span class="order-ticket-no">Bilet no {{ t.BiletID }}</span>
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+
+        {% if indirim %}
+            <div class="summary-row"><span class="summary-key">İndirim</span><span class="summary-val tabular">-{{ indirim | tr_money }} ₺</span></div>
+        {% endif %}
+        <div class="summary-row"><span class="summary-key">Ödeme yöntemi</span><span class="summary-val">{{ ilk.OdemeYontemi | payment_label }}</span></div>
+        <div class="summary-total" style="margin-top: 0.85rem;">
+            <span class="summary-key">Toplam</span>
+            <span class="summary-total-price">{{ toplam | tr_money }} ₺</span>
+        </div>
+    </div>
+
+    <div class="order-done-actions">
+        <a href="{{ url_for('my_tickets', kullanici_id=ilk.KullaniciID if baskasi_adina else None) }}" class="btn btn-primary">Biletlerime git</a>
+        <a href="{{ url_for('event_calendar_file', etkinlik_id=ilk.EtkinlikID) }}" class="btn btn-ghost">{{ ikon('takvim') }} Takvime ekle</a>
+        <a href="{{ url_for('index') }}" class="btn btn-ghost">Etkinliklere dön</a>
+    </div>
+</section>
+{% endblock %}

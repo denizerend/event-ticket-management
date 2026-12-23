@@ -1,131 +1,109 @@
-{% extends "base.html" %}
-{% block title %}Giriş, Kayıt &amp; Rol Seçimi — Etkinlik &amp; Bilet Yönetim Sistemi{% endblock %}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% if sekme == 'kayit' %}Üye Ol{% else %}Giriş Yap{% endif %} — BiletVerse</title>
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+    <meta name="description" content="BiletVerse hesabına giriş yap veya ücretsiz üye ol.">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="auth-body">
+    <aside class="auth-cover">
+        <a href="{{ url_for('index') }}" class="brand-wordmark">
+            <img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="36" height="36" class="brand-logo-img">
+            <span class="brand-wordmark-bilet">Bilet</span><span class="brand-wordmark-verse">Verse</span>
+        </a>
+        <p class="auth-cover-title">Sahnedeki yerin hazır.</p>
+    </aside>
 
-{% block content %}
-<section class="page-header">
-    <div>
-        <div class="page-eyebrow">ÜYE GİRİŞİ &amp; HESAP YÖNETİMİ</div>
-        <h1 class="page-title">Giriş Yap, Üye Ol veya Hesap Değiştir</h1>
-        <p class="page-subtitle">
-            Hesabınızla giriş yapabilir, saniyeler içinde yeni müşteri hesabı oluşturabilir veya hazır demo hesapları arasında tek tıkla geçiş yapabilirsiniz.
-        </p>
-    </div>
-    {% if current_user %}
-        <div>
-            <a href="{{ url_for('logout_action') }}" class="btn btn-danger-outline">
-                Aktif Oturumu Kapat ({{ current_user.AdSoyad }})
-            </a>
+    <main class="auth-main">
+        <div class="auth-box">
+            <a href="{{ url_for('index') }}" class="auth-back">&larr; Etkinliklere dön</a>
+
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+                <div class="auth-message {% if category == 'success' %}ok{% endif %}" role="status">{{ message }}</div>
+            {% endfor %}
+            {% if hata %}<div class="auth-message" role="alert">{{ hata }}</div>{% endif %}
+
+            <nav class="auth-tabs" aria-label="Giriş veya üyelik">
+                <a href="{{ url_for('login_view', next=next_path or None) }}" {% if sekme == 'giris' %}class="active" aria-current="page"{% endif %}>Giriş yap</a>
+                <a href="{{ url_for('login_view', sekme='kayit', next=next_path or None) }}" {% if sekme == 'kayit' %}class="active" aria-current="page"{% endif %}>Üye ol</a>
+            </nav>
+
+            {% if sekme == 'kayit' %}
+                <h1 class="auth-title">Hesap oluştur</h1>
+                <form method="POST" action="{{ url_for('register_action') }}" class="auth-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="next" value="{{ next_path }}">
+                    <div class="form-group">
+                        <label class="form-label" for="ad">Ad soyad</label>
+                        <input id="ad" name="ad_soyad" class="form-input" value="{{ form.ad_soyad }}" maxlength="50" autocomplete="name" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="eposta">E-posta</label>
+                        <input id="eposta" type="email" name="eposta" class="form-input" value="{{ form.eposta }}" maxlength="100" autocomplete="email" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="tel">Telefon</label>
+                        <input id="tel" type="tel" name="tel" class="form-input" value="{{ form.tel }}" maxlength="20" placeholder="05321234567" autocomplete="tel" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="sifre">Şifre (en az 8 karakter)</label>
+                        <div class="auth-password">
+                            <input id="sifre" type="password" name="sifre" class="form-input" minlength="8" maxlength="128" autocomplete="new-password" required>
+                            <button type="button" id="sifreGoster" aria-pressed="false">Göster</button>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block">Üye ol</button>
+                </form>
+            {% else %}
+                <h1 class="auth-title">{% if current_user %}Hesap değiştir{% else %}Hoş geldiniz{% endif %}</h1>
+                {% if current_user %}
+                    <p class="auth-note">Şu an <strong>{{ current_user.AdSoyad }}</strong> olarak giriş yaptınız.</p>
+                {% endif %}
+                <form method="POST" action="{{ url_for('login_view') }}" class="auth-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="next" value="{{ next_path }}">
+                    <div class="form-group">
+                        <label class="form-label" for="eposta">E-posta</label>
+                        <input id="eposta" type="email" name="eposta" class="form-input" value="{{ form.eposta }}" maxlength="100" autocomplete="username" required {% if not form.eposta %}autofocus{% endif %}>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="sifre">Şifre</label>
+                        <div class="auth-password">
+                            <input id="sifre" type="password" name="sifre" class="form-input" maxlength="128" autocomplete="current-password" required {% if form.eposta %}autofocus{% endif %}>
+                            <button type="button" id="sifreGoster" aria-pressed="false">Göster</button>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block">Giriş yap</button>
+                </form>
+            {% endif %}
+
+            {% if demo_mode and sekme == 'giris' %}
+                <details class="auth-demo" {% if not hata %}open{% endif %}>
+                    <summary>Sunum için hazır hesaplar</summary>
+                    <div class="auth-demo-list">
+                        {% for u in users %}
+                            <form method="POST" action="{{ url_for('demo_switch_action', kullanici_id=u.KullaniciID) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="next" value="{{ next_path }}">
+                                <button type="submit" {% if current_user and current_user.KullaniciID == u.KullaniciID %}disabled{% endif %}>
+                                    <strong>{{ u.AdSoyad }}</strong>
+                                    <span>{{ role_labels.get(u.RolAdi, u.RolAdi) }}</span>
+                                </button>
+                            </form>
+                        {% endfor %}
+                    </div>
+                </details>
+            {% endif %}
         </div>
-    {% endif %}
-</section>
-
-<div class="manage-grid">
-    <section class="panel">
-        <h2 class="panel-title">
-            <span>E-Posta ve Şifre ile Giriş Yap</span>
-            <span class="badge badge-numarali">Güvenli Giriş</span>
-        </h2>
-
-        <form method="POST" action="{{ url_for('login_view') }}">
-            <div class="form-group" style="margin-bottom: 0.9rem;">
-                <label class="form-label" for="loginEmail">E-Posta Adresi</label>
-                <input type="email"
-                       id="loginEmail"
-                       name="eposta"
-                       class="form-input"
-                       placeholder="eren.kaya@etkinlikbilet.com.tr"
-                       required>
-            </div>
-
-            <div class="form-group" style="margin-bottom: 1.15rem;">
-                <label class="form-label" for="loginPassword">Şifre</label>
-                <input type="password"
-                       id="loginPassword"
-                       name="sifre"
-                       class="form-input"
-                       placeholder="••••••••"
-                       required>
-            </div>
-
-            <button type="submit" class="btn btn-primary btn-block">
-                Oturum Aç &rarr;
-            </button>
-        </form>
-
-        <div class="sql-pipeline-note" style="margin-top: 1.15rem;">
-            <strong>Hazır Demo Hesap Bilgileri:</strong><br>
-            &bull; <strong>Admin:</strong> <code>eren.kaya@etkinlikbilet.com.tr</code> / Şifre: <code>admin</code><br>
-            &bull; <strong>Organizatör:</strong> <code>zeynep.demir@kultursanat.com.tr</code> / Şifre: <code>hello</code><br>
-            &bull; <strong>Müşteri:</strong> <code>ayse.celik@eposta.com.tr</code> / Şifre: <code>test</code><br>
-            &bull; <strong>Müşteri:</strong> <code>elif.sahin@eposta.com.tr</code> / Şifre: <code>password</code>
-        </div>
-    </section>
-
-    <section class="panel">
-        <h2 class="panel-title">
-            <span>Yeni Müşteri Hesabı Oluştur</span>
-            <span class="badge badge-aktif">MUSTERI Rolü</span>
-        </h2>
-
-        <form method="POST" action="{{ url_for('register_action') }}">
-            <div class="form-grid-2">
-                <div class="form-group" style="grid-column: 1 / -1;">
-                    <label class="form-label">Ad Soyad</label>
-                    <input type="text" name="ad_soyad" class="form-input" placeholder="Örn: Deniz Eren" maxlength="50" required>
-                </div>
-
-                <div class="form-group">
-                    <label class="form-label">E-Posta</label>
-                    <input type="email" name="eposta" class="form-input" placeholder="ornek@eposta.com.tr" maxlength="100" required>
-                </div>
-
-                <div class="form-group">
-                    <label class="form-label">Telefon</label>
-                    <input type="text" name="tel" class="form-input" placeholder="05359998877" maxlength="20" required>
-                </div>
-
-                <div class="form-group" style="grid-column: 1 / -1;">
-                    <label class="form-label">Şifre Belirleyin</label>
-                    <input type="password" name="sifre" class="form-input" minlength="3" placeholder="En az 3 karakter" required>
-                </div>
-            </div>
-
-            <button type="submit" class="btn btn-emerald btn-block" style="margin-top: 1.15rem;">
-                Hesap Oluştur ve Bilet Almaya Başla &rarr;
-            </button>
-        </form>
-    </section>
-</div>
-
-<section class="panel" style="margin-top: 1.5rem;">
-    <h2 class="panel-title">
-        <span>&#9889; Sunum İçin Tek Tıkla Hızlı Rol / Hesap Geçişi</span>
-        <span class="badge badge-karma">{{ users|length }} Kayıtlı Kullanıcı</span>
-    </h2>
-    <p style="margin: 0 0 1rem; font-size: 0.85rem; color: var(--text-muted);">
-        Jüri sunumu sırasında şifre yazmakla vakit kaybetmeden farklı rollerin (<code>ADMIN</code>, <code>ORGANIZATOR</code>, <code>MUSTERI</code>) ekran davranışlarını tek tıkla gösterebilirsiniz:
-    </p>
-
-    <div class="demo-grid">
-        {% for u in users[:8] %}
-            {% set is_curr = (current_user and current_user.KullaniciID == u.KullaniciID) %}
-            <form method="POST" action="{{ url_for('demo_switch_action', kullanici_id=u.KullaniciID) }}" class="sample-verify-card {% if is_curr %}selected-user-card{% endif %}">
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <strong>{{ u.AdSoyad }}</strong>
-                    {% if u.RolAdi == 'ADMIN' %}
-                        <span class="badge badge-iptal">ADMIN</span>
-                    {% elif u.RolAdi == 'ORGANIZATOR' %}
-                        <span class="badge badge-karma">ORGANIZATOR</span>
-                    {% else %}
-                        <span class="badge badge-aktif">MUSTERI</span>
-                    {% endif %}
-                </div>
-                <div class="mono" style="font-size: 0.74rem; color: var(--text-muted);">{{ u.Eposta }}</div>
-                <button type="submit" class="btn {% if is_curr %}btn-emerald{% else %}btn-ghost{% endif %} btn-sm btn-block" style="margin-top: 0.35rem;">
-                    {% if is_curr %}&#10004; Aktif Hesap{% else %}Bu Hesaba Geç &rarr;{% endif %}
-                </button>
-            </form>
-        {% endfor %}
-    </div>
-</section>
-{% endblock %}
+    </main>
+    <script>
+    document.getElementById("sifreGoster").addEventListener("click", function () {
+        const alan = document.getElementById("sifre");
+        const goster = alan.type === "password";
+        alan.type = goster ? "text" : "password";
+        this.textContent = goster ? "Gizle" : "Göster";
+        this.setAttribute("aria-pressed", String(goster));
+    });
+    </script>
+</body>
+</html>

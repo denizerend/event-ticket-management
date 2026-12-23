@@ -1,0 +1,9 @@
+<nav class="filter-pills" aria-label="Yönetim sayfaları" style="margin-bottom: 1.5rem;">
+    {% set sayfalar = [('manage_events_view', 'Etkinlikler'), ('report_view', 'Satış raporu'), ('occupancy_view', 'Doluluk tahmini')] %}
+    {% if is_admin %}
+        {% set sayfalar = sayfalar + [('admin_venues_view', 'Mekanlar ve koltuklar'), ('admin_users_view', 'Kullanıcılar'), ('audit_log_view', 'İşlem geçmişi')] %}
+    {% endif %}
+    {% for uc, ad in sayfalar %}
+        <a href="{{ url_for(uc) }}" class="filter-pill {% if request.endpoint == uc %}active{% endif %}">{{ ad }}</a>
+    {% endfor %}
+</nav>

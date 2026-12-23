@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Favorilerim — EtkinlikBilet{% endblock %}
+{% block title %}Favorilerim — BiletVerse{% endblock %}
 
 {% block content %}
+{% from "_etkinlik_karti.html" import etkinlik_karti with context %}
 <section class="page-header">
     <div>
-        <div class="page-eyebrow" style="color: var(--brand-lime-bright);">KAYDEDİLEN ETKİNLİKLER</div>
+        <div class="page-eyebrow">KAYDEDİLEN ETKİNLİKLER</div>
         <h1 class="page-title">Favorilerim</h1>
         <p class="page-subtitle">
             Takip ettiğiniz konser, tiyatro ve festivalleri buradan tek tıkla inceleyebilir ve biletlerini alabilirsiniz.
@@ -20,77 +21,12 @@
 {% if events %}
 <section class="events-grid" aria-label="Favori Etkinlikler">
     {% for e in events %}
-        {% set kalan = e.KalanKontenjan or 0 %}
-        {% set doluluk = e.DolulukOraniYuzde or 0 %}
-        {% set is_buyable = (e.Durum == 'AKTIF' and kalan > 0) %}
-        <article class="event-card has-bg-photo">
-            <div class="event-card-bg"
-                 style="background-image: url('{{ url_for('static', filename=event_bg_image(e)) }}');"
-                 aria-hidden="true"></div>
-            <div>
-                <div class="event-card-top">
-                    <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
-                        <span class="badge badge-category">{{ e.KategoriAd }}</span>
-                        {% set rev_info = ratings_by_event.get(e.EtkinlikID) %}
-                        {% if rev_info and rev_info.YorumSayisi > 0 %}
-                            <span class="rating-pill-badge compact">&#9733; {{ "%.1f"|format(rev_info.OrtalamaPuan) }}</span>
-                        {% endif %}
-                    </div>
-
-                    <form method="POST" action="{{ url_for('toggle_favorite_action', etkinlik_id=e.EtkinlikID) }}">
-                        <input type="hidden" name="next" value="{{ url_for('favorites_view') }}">
-                        <button type="submit" class="fav-heart-btn active" title="Favorilerden Çıkar" aria-label="Favorilerden Çıkar">&#9829;</button>
-                    </form>
-                </div>
-
-                <h2 class="event-title">{{ e.EtkinlikAd }}</h2>
-
-                <div class="event-meta-list">
-                    <div class="event-meta-item">
-                        <span class="meta-icon">&#128205;</span>
-                        <span><strong>{{ e.MekanAdi }}</strong> &bull; {{ e.Sehir }}</span>
-                    </div>
-                    <div class="event-meta-item">
-                        <span class="meta-icon">&#128197;</span>
-                        <span>{{ e.BaslangicTarihi | tr_date }}</span>
-                    </div>
-                </div>
-
-                <div class="progress-box">
-                    <div class="progress-header">
-                        <span>Doluluk Oranı</span>
-                        <strong class="tabular">%{{ "%.1f"|format(doluluk) }}</strong>
-                    </div>
-                    <div class="progress-track">
-                        <div class="progress-fill {% if doluluk >= 75 %}high{% elif doluluk == 0 %}zero{% endif %}"
-                             style="width: {{ [doluluk, 100]|min }}%;"></div>
-                    </div>
-                    <div class="progress-sub tabular">
-                        <span>Kalan: <strong>{{ e.KalanKontenjan }} / {{ e.ToplamKontenjan }}</strong></span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="event-card-footer">
-                <div>
-                    <span class="price-label">Başlangıç Fiyatı</span>
-                    <span class="price-range">{{ e.MinFiyat | tr_money }} ₺</span>
-                </div>
-                <div style="display: flex; gap: 0.45rem;">
-                    <a href="{{ url_for('event_detail_view', etkinlik_id=e.EtkinlikID) }}" class="btn btn-outline-white btn-sm">İncele</a>
-                    {% if is_buyable %}
-                        <a href="{{ url_for('buy_ticket_view', etkinlik_id=e.EtkinlikID) }}" class="btn btn-primary btn-sm">Bilet Al &rarr;</a>
-                    {% else %}
-                        <span class="btn btn-disabled btn-sm">Satış Kapalı</span>
-                    {% endif %}
-                </div>
-            </div>
-        </article>
+        {{ etkinlik_karti(e, ratings_by_event.get(e.EtkinlikID), favori_formu=true) }}
     {% endfor %}
 </section>
 {% else %}
 <div class="panel empty-state">
-    <div style="font-size: 2.2rem; margin-bottom: 0.5rem;">&#9825;</div>
+    <div class="empty-icon">{{ ikon('kalp') }}</div>
     <p style="margin: 0 0 1rem;">Henüz favori etkinliğiniz yok. Vitrin kartlarındaki kalp simgesine tıklayarak ilgilendiğiniz gösterileri kaydedebilirsiniz.</p>
     <a href="{{ url_for('index') }}" class="btn btn-primary">Etkinlikleri Keşfet &rarr;</a>
 </div>

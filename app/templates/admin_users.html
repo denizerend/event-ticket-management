@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Kullanıcılar — BiletVerse{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <h1 class="page-title">Kullanıcılar</h1>
+        <p class="page-subtitle">{{ users|length }} kayıtlı hesap. Rol değişikliği hemen geçerli olur ve işlem geçmişine yazılır.{% if simulasyon_sayisi %} Giriş yapamayan {{ simulasyon_sayisi }} simülasyon hesabı bu listede yoktur.{% endif %}</p>
+    </div>
+</section>
+{% include "_yonetim_menu.html" %}
+<input type="search" id="kullaniciAra" class="form-input" placeholder="Ad veya e-posta ara" aria-label="Kullanıcı ara" style="max-width: 360px; margin-bottom: 1rem;">
+<section class="table-card">
+    <div class="table-responsive">
+        <table class="data-table stack-table">
+            <thead><tr><th>Kullanıcı</th><th>E-posta</th><th>Telefon</th><th>Rol</th></tr></thead>
+            <tbody id="kullaniciListesi">
+                {% for u in users %}
+                    <tr>
+                        <td data-label="Kullanıcı"><strong>{{ u.AdSoyad }}</strong></td>
+                        <td data-label="E-posta">{{ u.Eposta }}</td>
+                        <td data-label="Telefon" class="tabular">{{ u.Tel }}</td>
+                        <td data-label="Rol">
+                            {% if u.KullaniciID == current_user.KullaniciID %}
+                                {{ role_labels.get(u.RolAdi, u.RolAdi) }} (siz)
+                            {% else %}
+                                <form method="POST" action="{{ url_for('change_role_action', kullanici_id=u.KullaniciID) }}" class="inline-form"
+                                      onsubmit="return this.rol.value !== 'ADMIN' || confirm('Bu kişi tüm kayıtları yönetebilecek. Yönetici yapılsın mı?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <select name="rol" class="form-select form-select-sm" aria-label="{{ u.AdSoyad }} rolü">
+                                        {% for kod, ad in role_labels.items() %}<option value="{{ kod }}" {% if kod == u.RolAdi %}selected{% endif %}>{{ ad }}</option>{% endfor %}
+                                    </select>
+                                    <button type="submit" class="btn btn-ghost btn-sm">Kaydet</button>
+                                </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById("kullaniciAra").addEventListener("input", function () {
+    const q = this.value.trim().toLocaleLowerCase("tr-TR");
+    document.querySelectorAll("#kullaniciListesi tr").forEach(function (tr) {
+        const metin = (tr.cells[0].textContent + " " + tr.cells[1].textContent).toLocaleLowerCase("tr-TR");
+        tr.classList.toggle("hidden", !metin.includes(q));
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Profilim — BiletVerse{% endblock %}
+
+{% block content %}
+<section class="page-header">
+    <div>
+        <h1 class="page-title">Profilim</h1>
+        <p class="page-subtitle">{{ role_labels.get(current_user.RolAdi, current_user.RolAdi) }} hesabı, {{ current_user.KayitTarihi | tr_datetime_short }} tarihinden beri üye.</p>
+    </div>
+    {% if demo_mode %}<a href="{{ url_for('login_view') }}" class="btn btn-ghost">Hesap değiştir</a>{% endif %}
+</section>
+<div class="manage-grid">
+    <section class="panel">
+        <h2 class="panel-title">Bilgilerim</h2>
+        <form method="POST" class="auth-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label" for="ad">Ad soyad</label>
+                <input id="ad" name="ad_soyad" class="form-input" value="{{ current_user.AdSoyad }}" maxlength="50" autocomplete="name" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="eposta">E-posta (girişte kullanılır)</label>
+                <input id="eposta" type="email" name="eposta" class="form-input" value="{{ current_user.Eposta }}" maxlength="100" autocomplete="email" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="tel">Telefon</label>
+                <input id="tel" type="tel" name="tel" class="form-input" value="{{ current_user.Tel }}" maxlength="20" autocomplete="tel" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Bilgileri kaydet</button>
+        </form>
+    </section>
+    <section class="panel">
+        <h2 class="panel-title">Şifre değiştir</h2>
+        <form method="POST" action="{{ url_for('change_password_action') }}" class="auth-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label" for="mevcut">Mevcut şifre</label>
+                <input id="mevcut" type="password" name="mevcut_sifre" class="form-input" maxlength="128" autocomplete="current-password" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="yeni">Yeni şifre (en az 8 karakter)</label>
+                <input id="yeni" type="password" name="yeni_sifre" class="form-input" minlength="8" maxlength="128" autocomplete="new-password" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="tekrar">Yeni şifre (tekrar)</label>
+                <input id="tekrar" type="password" name="yeni_sifre_tekrar" class="form-input" minlength="8" maxlength="128" autocomplete="new-password" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Şifreyi değiştir</button>
+        </form>
+    </section>
+</div>
+<section class="panel followed">
+    <h2 class="panel-title">Takip ettiklerim</h2>
+    {% for o in takip_edilenler %}
+        <div class="followed-row">
+            <div><strong>{{ o.AdSoyad }}</strong><span class="form-hint">{% if o.YaklasanEtkinlik %}{{ o.YaklasanEtkinlik }} yaklaşan etkinlik{% else %}Yaklaşan etkinliği yok{% endif %}</span></div>
+            <form method="POST" action="{{ url_for('follow_action', organizator_id=o.OrganizatorID) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ url_for('profile_view') }}">
+                <button type="submit" class="btn btn-ghost btn-sm" aria-label="{{ o.AdSoyad }}: takibi bırak">Takibi bırak</button>
+            </form>
+        </div>
+    {% else %}
+        <p class="form-hint">Henüz kimseyi takip etmiyorsunuz. Etkinlik sayfasındaki “Takip et” düğmesiyle organizatörün yeni etkinliklerinden haberdar olabilirsiniz.</p>
+    {% endfor %}
+</section>
+{% endblock %}

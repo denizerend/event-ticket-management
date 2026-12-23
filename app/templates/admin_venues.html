@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Mekan Yönetimi — BiletVerse{% endblock %}
+
+{% block content %}
+<section class="page-header"><h1 class="page-title">Mekanlar ve koltuklar</h1></section>
+{% include "_yonetim_menu.html" %}
+<div class="manage-grid">
+    <section class="panel">
+        <h2 class="panel-title">Yeni mekan</h2>
+        <form method="POST" class="auth-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label" for="mekan">Mekan adı</label>
+                <input id="mekan" name="mekan_adi" class="form-input" maxlength="50" required>
+            </div>
+            <div class="form-grid-2">
+                <div class="form-group">
+                    <label class="form-label" for="sehir">Şehir</label>
+                    <input id="sehir" name="sehir" class="form-input" maxlength="20" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="kapasite">Kapasite</label>
+                    <input id="kapasite" type="number" name="kapasite" class="form-input tabular" min="1" max="200000" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="adres">Adres</label>
+                <input id="adres" name="adres" class="form-input" maxlength="200" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Mekanı ekle</button>
+        </form>
+    </section>
+    <section class="panel">
+        <h2 class="panel-title">Koltuk bloğu ekle</h2>
+        <form method="POST" action="{{ url_for('add_seat_block_action') }}" class="auth-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label class="form-label" for="blokMekan">Mekan</label>
+                <select id="blokMekan" name="mekan_id" class="form-select" required>
+                    {% for v in venues %}<option value="{{ v.MekanID }}">{{ v.MekanAdi }} ({{ v.Sehir }})</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="blok">Blok adı</label>
+                <input id="blok" name="blok_ad" class="form-input" maxlength="40" placeholder="Örn: B Blok" required>
+            </div>
+            <div class="form-grid-2">
+                <div class="form-group">
+                    <label class="form-label" for="sira">Sıra sayısı</label>
+                    <input id="sira" type="number" name="sira_sayisi" class="form-input tabular" min="1" max="50" value="5" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="koltuk">Sıradaki koltuk</label>
+                    <input id="koltuk" type="number" name="koltuk_sayisi" class="form-input tabular" min="1" max="50" value="10" required>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Koltukları ekle</button>
+        </form>
+    </section>
+</div>
+<section class="table-card" style="margin-top: 1.5rem;">
+    <div class="table-responsive">
+        <table class="data-table stack-table">
+            <thead><tr><th>Mekan</th><th>Adres</th><th>Kapasite</th><th>Koltuk blokları</th></tr></thead>
+            <tbody>
+                {% for v in venues %}
+                    <tr>
+                        <td data-label="Mekan"><strong>{{ v.MekanAdi }}</strong><br>{{ v.Sehir }}</td>
+                        <td data-label="Adres">{{ v.Adres }}</td>
+                        <td data-label="Kapasite" class="tabular">{{ v.Kapasite }}</td>
+                        <td data-label="Koltuk blokları">{% for b in v.Bloklar %}{{ b.BlokAd }} ({{ b.KoltukSayisi }}){% if not loop.last %}, {% endif %}{% else %}Yok, yalnızca ayakta satış{% endfor %}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

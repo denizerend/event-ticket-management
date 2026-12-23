@@ -1,0 +1,58 @@
+{# Bütün sayfalardaki etkinlik kartı. favori: True/False kalbi gösterir, none gizler.
+   favori_formu: kalbe basınca sayfa yenilenir (Favorilerim sayfası).
+   neden: "Size özel" bölümünde önerinin gerekçesi. #}
+{% macro etkinlik_karti(e, puan=none, favori=none, favori_formu=false, baslik="h2", neden=none) %}
+{% set kalan = e.KalanKontenjan if e.KalanKontenjan is defined and e.KalanKontenjan is not none else none %}
+{% if e.Durum == 'IPTAL' %}{% set durum = 'IPTAL' %}
+{% elif e.Durum == 'BITTI' %}{% set durum = 'BITTI' %}
+{% elif kalan is not none and kalan <= 0 %}{% set durum = 'TUKENDI' %}
+{% else %}{% set durum = 'SATISTA' %}{% endif %}
+<article class="event-card {% if durum != 'SATISTA' %}event-card-muted{% endif %}"
+         data-status="{{ durum }}"
+         data-city="{{ e.Sehir }}"
+         data-category="{{ e.KategoriAd }}"
+         data-type="{{ e.SatisTipi or 'KARMA' }}"
+         data-date="{{ e.BaslangicTarihi.strftime('%Y-%m-%d') }}"
+         data-price="{{ e.MinFiyat }}"
+         data-rating="{{ puan.OrtalamaPuan if puan else 0 }}"
+         data-sold="{{ e.SatilanBiletAdedi or 0 }}"
+         data-search="{{ (e.EtkinlikAd ~ ' ' ~ e.MekanAdi ~ ' ' ~ e.Sehir ~ ' ' ~ e.KategoriAd ~ ' ' ~ (e.OrganizatorAdSoyad or ''))|lower }}">
+    <div class="event-card-photo">
+        <img src="{{ url_for('static', filename=event_thumb(e)) }}" alt="" width="640" height="400" loading="lazy">
+        {% if durum == 'TUKENDI' %}<span class="event-card-tag">Tükendi</span>
+        {% elif durum == 'BITTI' %}<span class="event-card-tag">Sona erdi</span>
+        {% elif durum == 'IPTAL' %}<span class="event-card-tag is-cancelled">İptal edildi</span>
+        {% elif kalan is not none and kalan <= 5 %}<span class="event-card-tag is-last">Son {{ kalan }} bilet</span>
+        {% elif neden %}<span class="event-card-tag">{{ neden }}</span>{% endif %}
+        {% if favori_formu %}
+        <form method="POST" action="{{ url_for('toggle_favorite_action', etkinlik_id=e.EtkinlikID) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ url_for('favorites_view') }}">
+            <button type="submit" class="fav-heart-btn active" title="Favorilerden Çıkar" aria-label="Favorilerden çıkar: {{ e.EtkinlikAd }}">{{ ikon('kalp') }}</button>
+        </form>
+        {% elif favori is not none %}
+        <button type="button"
+                class="fav-heart-btn {% if favori %}active{% endif %}"
+                data-fav="{{ e.EtkinlikID }}"
+                onclick="toggleFavoriteAjax(this, {{ e.EtkinlikID }})"
+                title="{% if favori %}Favorilerden Çıkar{% else %}Favorilere Ekle{% endif %}"
+                aria-label="Favorilerimde: {{ e.EtkinlikAd }}" aria-pressed="{{ 'true' if favori else 'false' }}">{{ ikon('kalp') }}</button>
+        {% endif %}
+    </div>
+    <div class="event-card-body">
+        <p class="event-card-kind">
+            <span>{{ e.KategoriAd }}{% if e.SatisTipi %} • {{ e.SatisTipi | sale_label }}{% endif %}</span>
+            {% if puan and puan.YorumSayisi > 0 %}<span title="{{ puan.YorumSayisi }} izleyici değerlendirmesi">★ {{ ("%.1f"|format(puan.OrtalamaPuan))|replace(".", ",") }}</span>{% endif %}
+        </p>
+        <{{ baslik }} class="event-title"><a href="{{ url_for('event_detail_view', etkinlik_id=e.EtkinlikID) }}">{{ e.EtkinlikAd }}</a></{{ baslik }}>
+        <p class="event-card-line">{{ ikon('takvim') }}<span>{{ e.BaslangicTarihi | tr_date }}</span></p>
+        <p class="event-card-line">{{ ikon('konum') }}<span>{{ e.MekanAdi }}, {{ e.Sehir }}</span></p>
+        <div class="event-card-foot">
+            <p class="event-card-price"><strong>{{ e.MinFiyat | tr_money }} ₺</strong>{% if e.MaxFiyat is defined and e.MaxFiyat != e.MinFiyat %} ve üzeri{% endif %}</p>
+            {% if durum == 'SATISTA' %}
+            <a href="{{ url_for('buy_ticket_view', etkinlik_id=e.EtkinlikID) }}" class="btn btn-card" aria-label="Bilet al: {{ e.EtkinlikAd }}">Bilet Al</a>
+            {% endif %}
+        </div>
+    </div>
+</article>
+{% endmacro %}
